@@ -221,3 +221,37 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Pilot pack
+pilot_pack/
+.env
+.env.*
+!.env.example
+*pilot_pack*.zip
+*dellivery_pack*.zip
+secrets/
+*.pem
+*.key
+.aws/
+
+# Frontend, local stores and generated evaluation artifacts
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+test-results/
+blob-report/
+pgdata/
+postgres-data/
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+ndr_events.jsonl
+sample_conversations.jsonl
+eval-output/
+evaluation-results/

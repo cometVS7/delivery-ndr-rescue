@@ -1,0 +1,54 @@
+from pathlib import Path
+
+from pydantic import AnyHttpUrl, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=tuple(
+            Path(__file__).resolve().parents[2] / name
+            for name in (".env", ".env.local")
+        ),
+        env_file_encoding="utf-8-sig",
+        extra="ignore",
+        hide_input_in_errors=True,
+        env_ignore_empty=True,
+    )
+    database_url: SecretStr
+    database_url_unpooled: SecretStr | None = None
+    cors_origins: list[AnyHttpUrl] = []
+
+    @field_validator("database_url", "database_url_unpooled")
+    @classmethod
+    def check_driver(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        try:
+            url = make_url(value.get_secret_value())
+            valid = (
+                url.drivername in {"postgresql", "postgres", "postgresql+asyncpg"}
+                and url.host
+                and url.database
+            )
+        except Exception:
+            valid = False
+        if not valid:
+            raise ValueError("Expected an async PostgreSQL database URL")
+        return value
+
+    @field_validator("cors_origins")
+    @classmethod
+    def check_origins(cls, values: list[AnyHttpUrl]) -> list[AnyHttpUrl]:
+        for url in values:
+            if (
+                url.username
+                or url.password
+                or url.query
+                or url.fragment
+                or url.path != "/"
+                or "*" in str(url)
+            ):
+                raise ValueError("Expected explicit HTTP origins")
+        return values

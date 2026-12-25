@@ -255,3 +255,5 @@ ndr_events.jsonl
 sample_conversations.jsonl
 eval-output/
 evaluation-results/
+.neon
+frontend/next-env.d.ts

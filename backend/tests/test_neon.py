@@ -25,7 +25,8 @@ def test_pooled_app_and_direct_migration_use_verified_tls():
             assert tls.check_hostname and tls.verify_mode == ssl.CERT_REQUIRED
 
 
-def test_migration_rejects_pooled_endpoint():
+def test_migration_rejects_pooled_endpoint(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL_UNPOOLED", raising=False)
     settings = Settings(
         _env_file=None, database_url="postgresql://example-pooler.neon.tech/test"
     )

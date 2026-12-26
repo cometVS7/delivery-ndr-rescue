@@ -1,6 +1,6 @@
 # Repository rules for Codex, Gemini and other coding agents
 
-Read discovery.md and the contracts in docs before changing behavior. Prioritize the mandatory evaluator routes and verified TMS outcomes. Label assumptions. Confirm external schemas against authorized documentation or test observations.
+Read docs/discovery.md and the contracts in docs before changing behavior. Prioritize the mandatory evaluator routes and verified TMS outcomes. Label assumptions. Confirm external schemas against authorized documentation or test observations.
 
 Process pilot data locally. Never upload raw records or expose names, addresses, phones, keys or authorization headers in prompts, telemetry, screenshots, fixtures or Git. Use synthetic data in tests and keep credentials server-side. Inspect staged filenames and diffs before a commit. Keep pilot archives, extracted data and local secrets ignored.
 

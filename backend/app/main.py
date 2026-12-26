@@ -3,6 +3,7 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,8 @@ from starlette.exceptions import HTTPException
 
 from .database import Database
 from .settings import Settings
+from .tms import BASE_URL, TmsClient
+from .tms_limits import RateLimiter
 
 
 class SafeFormatter(logging.Formatter):
@@ -42,7 +45,11 @@ def create_app(settings=None):
         db = Database(settings)
         app.state.db = db
         try:
-            yield
+            async with httpx.AsyncClient(
+                base_url=BASE_URL, timeout=httpx.Timeout(4, connect=2), trust_env=False
+            ) as http:
+                app.state.tms = TmsClient(http, RateLimiter(db.sessions))
+                yield
         finally:
             await db.engine.dispose()
 

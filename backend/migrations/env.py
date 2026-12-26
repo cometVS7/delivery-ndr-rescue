@@ -2,8 +2,9 @@ import asyncio
 
 from alembic import context
 
-from app.database import Database, metadata
+from app.database import Database
 from app.settings import Settings
+from app.tms_limits import metadata
 
 
 def migrate(connection):

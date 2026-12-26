@@ -1,4 +1,4 @@
-﻿# MVP architecture
+# MVP architecture
 
 Deploy one modular FastAPI service with **one application process, one ASGI worker and one replica**. Its asyncio tasks poll, run reminder timers and reconcile pending actions. PostgreSQL is the recovery boundary. SQLAlchemy manages short transactions and Alembic manages migrations. Multiple workers require coordinated dispatch, leadership and rate limiting before rollout.
 
@@ -48,7 +48,7 @@ Bind confirmation to the active episode, action and current fields. Explicit ins
 
 1. The evaluator handler checks current episode, consent, IST clock, suppression and ownership. Lock the episode row briefly. Insert or reuse a logical action with a unique constraint on tenant, NDR episode, action type and proposal revision. For bookings also enforce one pending or confirmed booking per tenant/episode, across conversations. A subsequent distinct NDR on the same AWB is independently eligible.
 2. Atomically claim by conditional update from ready to dispatching with a lease, fencing version and immutable payload. Commit an opaque idempotency key once. Competing requests read the existing record. Release all DB transactions before limiter waits or HTTP. Revalidate cancellation/ownership after waits and immediately before dispatch.
-3. The same request awaits HTTPX and commits verified TMS success and the localized result together using the claim version. Only then return resolution. STOP supersedes the reply even if TMS accepted the action. A concurrent caller may observe completion within its deadline, otherwise use the proposed 503 policy in API_CONTRACT.md.
+3. The same request awaits HTTPX and commits verified TMS success and the localized result together using the claim version. Only then return resolution. STOP supersedes the reply even if TMS accepted the action. A concurrent caller may observe completion within its deadline, otherwise use the proposed 503 policy in [the API contract](docs/API_CONTRACT.md).
 4. Proposed limits: 15 seconds total per request including queueing, up to three attempts, 2 seconds connect and 4 seconds read per attempt, bounded by remaining deadline. For transient 5xx apply full jitter up to 0.5 then 1 second. Respect Retry-After seconds or HTTP date by blocking the whole key until eligible. Never shorten a server delay to fit the deadline. No retry for definitive validation/auth failures. For a potentially applied write, reconcile before retrying. Retry only with the original key within verified replay guarantees.
 5. On timeout, crash or expired lease, persist or recover an uncertain action. Read shipment status/timeline for evidence specific to this episode and action. A status shared by multiple episodes is insufficient. Commit a matching outcome, or replay only if safe under the verified contract. Otherwise maintain pending and escalate for manual reconciliation. Proposed recovery schedule: 1, 5 and 15 minutes then desk review. Never replace an uncertain booking with a fresh key.
 
@@ -61,3 +61,5 @@ All outbound TMS attempts, including retries, background reads and reconciliatio
 ## Security and telemetry
 
 Encrypt evaluator credentials and sensitive transcripts at rest with separately managed keys. Bind opaque conversation IDs to a tenant and scoped credential reference. Desk sessions require authentication, role checks and tenant filters on every record and aggregate. Disable header/body capture in proxies, HTTPX, exceptions and tracing. Log only allowlisted metrics, timings, status categories and random internal correlation IDs. Restrict retention and audit access. Authentication provider, contact transport and retention periods require deployment approval.
+
+TMS admission uses a persisted per-key row and a two-slot database semaphore. Interactive admissions are capped at 29 per minute to preserve polling progress. Release the database transaction before waiting or sending HTTP.

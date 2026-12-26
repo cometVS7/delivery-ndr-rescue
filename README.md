@@ -1,6 +1,6 @@
-﻿# Delivery NDR Rescue
+# Delivery NDR Rescue
 
-Development foundation for a delivery exception management pilot. The landing page checks API liveness server-side. The backend exposes liveness and database readiness. See [discovery](discovery.md) and [architecture](docs/ARCHITECTURE.md) for the planned workflows. TMS integration, customer conversations and the authenticated desk are future work.
+Development foundation for a delivery exception management pilot. The landing page checks API liveness server-side. The backend exposes liveness and database readiness. See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md) for the planned workflows. The backend has an HTTPX TMS client tested with a mock transport. Customer conversations, scheduled ingestion and the authenticated desk are future work.
 
 ## Repository structure
 
@@ -11,7 +11,7 @@ Development foundation for a delivery exception management pilot. The landing pa
 | frontend/app | Next.js App Router landing page and Tailwind styles |
 | docker-compose.yml | Local PostgreSQL, backend and frontend |
 | .github/workflows | Linux CI for both projects |
-| docs, discovery.md, AGENTS.md | Approved design, delivery plan and repository rules |
+| docs/, ARCHITECTURE.md, AGENTS.md | Approved design, delivery plan and repository rules |
 
 ## Windows setup with Docker Compose
 
@@ -85,4 +85,4 @@ npm.cmd run typecheck
 npm.cmd run build
 ```
 
-The backend test substitutes a database probe to exercise both readiness branches. CI also starts PostgreSQL and checks real HTTP readiness. Alembic is configured for online migrations. There are no application tables or domain migrations yet. Keep backend deployment at one ASGI worker.
+The backend test substitutes a database probe to exercise both readiness branches. CI also starts PostgreSQL and checks real HTTP readiness. Alembic is configured for online migrations. The first migration creates the TMS rate limiter table. Apply it to your development database before using the TMS client. Keep backend deployment at one ASGI worker.

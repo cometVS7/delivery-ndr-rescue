@@ -12,3 +12,5 @@
 | Suppress by tenant and securely keyed normalized phone | One explicit STOP survives new shipments. Cross-tenant separation requires key and normalization management. | Conversation-only suppression allows renewed outreach on the next AWB. |
 
 The frontend uses TypeScript and Tailwind CSS. PostgreSQL, SQLAlchemy and Alembic own durable state. HTTPX provides a single integration boundary for Pytest transport tests. Playwright exercises authenticated desk workflows. Numeric retry budgets, cache TTL and evaluator failure responses are MVP proposals subject to integration testing.
+
+Use PostgreSQL row locks to reserve TMS capacity across worker restarts. Each key retains at most 30 admission timestamps. Limit database work to two concurrent reservations to avoid exhausting the application pool. The additional round trips buy durable cooldowns. Reserve one admission for polling even under continuous interactive load.

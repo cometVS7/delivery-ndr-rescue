@@ -1,4 +1,4 @@
-﻿# API contract
+# API contract
 
 ## Mandatory evaluator interface
 
@@ -31,7 +31,7 @@ Base URL is `https://d2fx6o52qv8n2b.cloudfront.net`. Use Authorization with Bear
 | POST /v1/webhooks | Register delivery endpoint |
 | POST /v1/sandbox/ndr | Seed an authorized test event |
 
-The single worker applies the shared per-key limit and retry policy in ARCHITECTURE.md. Pilot record shapes describe local fixtures only.
+The single worker applies the shared per-key limit and retry policy in [architecture](../ARCHITECTURE.md). Pilot record shapes describe local fixtures only.
 
 ## Provenance and evaluator completion
 

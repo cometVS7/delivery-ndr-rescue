@@ -21,6 +21,6 @@ Use customer.preferred_language for first contact with English fallback. Switch 
 
 Confirm the customer's specific requested change when authorization or fields are ambiguous. Execute immediately once the active proposal has all required fields, authorization and policy checks. A repeated affirmation must have the meaning of its current conversation state. Suppress duplicate logical actions per NDR episode. Keep a subsequent episode on the same AWB eligible.
 
-Unclaimed escalation places the thread in the authenticated desk queue. A late reply after silence-only escalation can resume automation before claim. A claimed thread stays silent until explicit release. STOP takes precedence across all episodes for the tenant/customer and cancels reminders, including during takeover. Pending or uncertain writes use the proposed 503 evaluator policy. See ARCHITECTURE.md for deadlines and transitions.
+Unclaimed escalation places the thread in the authenticated desk queue. A late reply after silence-only escalation can resume automation before claim. A claimed thread stays silent until explicit release. STOP takes precedence across all episodes for the tenant/customer and cancels reminders, including during takeover. Pending or uncertain writes use the proposed 503 evaluator policy. See [architecture](../ARCHITECTURE.md) for deadlines and transitions.
 
 Report requested bookings, TMS-confirmed dispositions and delivered rescues as separate counts. Publish cost inputs and the delivery attribution window alongside results.

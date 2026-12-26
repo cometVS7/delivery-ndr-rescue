@@ -2,9 +2,10 @@ import asyncio
 
 from alembic import context
 
-from app.database import Database
+from app import schema  # noqa: F401  Register tenant tables for autogeneration.
+from app.database import Database, metadata
 from app.settings import Settings
-from app.tms_limits import metadata
+from app.tms_limits import windows  # noqa: F401  Register limiter table.
 
 
 def migrate(connection):

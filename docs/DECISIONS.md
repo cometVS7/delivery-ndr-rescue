@@ -14,3 +14,5 @@
 The frontend uses TypeScript and Tailwind CSS. PostgreSQL, SQLAlchemy and Alembic own durable state. HTTPX provides a single integration boundary for Pytest transport tests. Playwright exercises authenticated desk workflows. Numeric retry budgets, cache TTL and evaluator failure responses are MVP proposals subject to integration testing.
 
 Use PostgreSQL row locks to reserve TMS capacity across worker restarts. Each key retains at most 30 admission timestamps. Limit database work to two concurrent reservations to avoid exhausting the application pool. The additional round trips buy durable cooldowns. Reserve one admission for polling even under continuous interactive load.
+
+Task 006 uses one action record for the proposal, authorization, execution and reconciliation outcome. Each record owns a stable UUID and encrypted payload. A unique constraint on tenant, episode, action type and revision makes concurrent creation idempotent. Reconciliation fences a stale claimant before recording evidence. Operator claim and release use optimistic version checks to keep ownership and audit history consistent.

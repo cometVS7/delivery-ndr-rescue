@@ -63,3 +63,11 @@ All outbound TMS attempts, including retries, background reads and reconciliatio
 Encrypt evaluator credentials and sensitive transcripts at rest with separately managed keys. Bind opaque conversation IDs to a tenant and scoped credential reference. Desk sessions require authentication, role checks and tenant filters on every record and aggregate. Disable header/body capture in proxies, HTTPX, exceptions and tracing. Log only allowlisted metrics, timings, status categories and random internal correlation IDs. Restrict retention and audit access. Authentication provider, contact transport and retention periods require deployment approval.
 
 TMS admission uses a persisted per-key row and a two-slot database semaphore. Interactive admissions are capped at 29 per minute to preserve polling progress. Release the database transaction before waiting or sending HTTP.
+
+## Durable conversation records
+
+A Store is scoped to one tenant. Composite foreign keys keep episode, conversation, message and action references in that tenant. Multiple NDR IDs may reference one AWB. A conversation holds partial encrypted slots, version, reminder count/time and current human owner. Claim and release check the expected version and append an audit event in the same transaction.
+
+Actions start as immutable proposals. Authorize before claiming and pass the persisted action UUID as the TMS idempotency key. A partial unique index admits one active or confirmed reattempt per episode. Claim commits a fencing token before returning the decrypted payload. Complete only with that token. Reconciliation rotates the token on stale dispatches and marks them uncertain. Use episode-specific TMS evidence before recording a final disposition.
+
+Opt-out inserts a keyed phone identifier in a separate tenant-scoped table. It can proceed independently of pending bookings. Dispatch must check suppression and ownership again immediately before sending. Suppression cannot undo an external action already dispatched.

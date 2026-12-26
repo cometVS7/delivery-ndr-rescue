@@ -10,3 +10,5 @@
 Earlier Codex model versions were not recorded in the project log. No pilot records or credentials are reproduced here.
 
 Task 006 Part A used Codex to inspect the official sandbox, validate read schemas, implement cache and admission controls, and test PostgreSQL concurrency with synthetic identifiers. All 19 backend tests passed on isolated local PostgreSQL. Human review pending.
+
+Task 006 Parts B/C used Codex to implement tenant-scoped SQLAlchemy tables, the repository and additive migration. Isolated PostgreSQL passed the full 23-test suite, including synthetic concurrency, encryption, suppression and restart checks. Alembic reported no schema drift there. The confirmed Neon production database reached revision 0001. Ordinary DNS failed for the production and expiring test branch endpoints before revision 0002 could be applied remotely. Parts B/C await human review.

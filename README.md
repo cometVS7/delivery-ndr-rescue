@@ -86,3 +86,9 @@ npm.cmd run build
 ```
 
 The backend test substitutes a database probe to exercise both readiness branches. CI also starts PostgreSQL and checks real HTTP readiness. Alembic is configured for online migrations. The first migration creates the TMS rate limiter table. Apply it to your development database before using the TMS client. Keep backend deployment at one ASGI worker.
+
+## Persistent store
+
+Revision 0002_ndr_store adds tenant-scoped NDR, conversation, message, action, ownership audit and suppression records. Set NDR_ENCRYPTION_KEY and NDR_SUPPRESSION_KEY in the backend process environment through your local secret manager. Use two independent URL-safe base64 keys, each encoding 32 random bytes. Preserve the keys across restarts. Replacing either key requires migrating ciphertext or suppression identifiers.
+
+From backend/ against a dedicated migrated PostgreSQL test database, set RUN_DB_TESTS=1 and run the usual Pytest command. Tests create random tenant IDs, encrypt synthetic values with ephemeral keys, and remove only their own rows. Use alembic current and alembic check to verify the schema against the model. The repository has no live conversation routes yet.

@@ -1,6 +1,27 @@
 # Production Deployment Guide
 
-## Architecture & Hosting Topology
+## Live AWS EC2 Singapore Deployment (Task 010.1)
+
+- **Public Application & Evaluator Base URL:** `https://47-131-229-191.sslip.io`
+- **Mandatory Evaluator Endpoints:**
+  - `POST https://47-131-229-191.sslip.io/api/eval/conversations`
+  - `POST https://47-131-229-191.sslip.io/api/eval/conversations/{id}/messages`
+- **Host:** AWS EC2 `delivery-ndr-rescue-prod` (`t3.small`, 2 vCPU, 1.9 GiB RAM + 2 GiB swap, Ubuntu 24.04.5 LTS, `ap-southeast-1` Singapore, IP `47.131.229.191`).
+- **Database:** Neon PostgreSQL (`org-odd-haze-16894015` / `proud-tooth-58146652` / branch `production` at `0003_ops_and_chat`, `ap-southeast-1` Singapore).
+- **Reverse Proxy & TLS:** Caddy v2.11.9 on ports `80`/`443` with automatic Let's Encrypt HTTPS for `47-131-229-191.sslip.io`. Routes `/health`, `/ready`, and `/api/eval/*` directly to `127.0.0.1:8000` (`30s` header timeout), and all UI/BFF routes (`/`, `/login`, `/ops/*`, `/chat/*`, `/api/ops/*`, `/api/chat/*`) to `127.0.0.1:3000` (`60s` header timeout). Ports `3000` and `8000` are bound to `127.0.0.1` only and blocked externally.
+- **Services (`systemd` auto-restart & boot enabled):**
+  - `ndr-backend.service`: Single-worker Uvicorn (`--workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1`), env from `/etc/delivery-ndr-rescue/backend.env` (`chmod 600`), `EVALUATOR_ENABLED=true`, `WORKERS_ENABLED=true`, `SESSION_COOKIE_SECURE=true`, `OPS_ONBOARDING_ENABLED=false`.
+  - `ndr-frontend.service`: Next.js standalone server (`API_BASE_URL=http://127.0.0.1:8000`).
+- **Recovery & Operations:**
+  - Check status: `sudo systemctl status ndr-backend ndr-frontend caddy`
+  - Restart stack: `sudo systemctl restart ndr-backend ndr-frontend && sudo systemctl reload caddy`
+  - View logs: `sudo journalctl -u ndr-backend -n 50 --no-pager`
+- **Cost & Availability Risks (through Jan 31, 2027):**
+  - `t3.small` in `ap-southeast-1` is not covered by the legacy 12-month `t2.micro`/`t3.micro` free tier (~$0.026/hr, ~$19/mo on-demand, or covered if AWS promotional/student credits apply).
+  - Public IP `47.131.229.191` is ephemeral across stop/start unless an Elastic IP is attached; do not stop/start the instance without updating `sslip.io` / `CORS_ORIGINS`.
+  - Restrict AWS Security Group inbound TCP `22` to your current IP/CIDR (`ufw` allows `22/tcp`, `80/tcp`, `443/tcp`; `sshd` enforces key-only auth with `PermitRootLogin no` and `PasswordAuthentication no`).
+
+## Architecture & Hosting Topology (Reference)
 
 Deploy two public services backed by the existing Neon PostgreSQL database (`org-odd-haze-16894015` / `proud-tooth-58146652` / branch `production` at revision `0003_ops_and_chat`):
 

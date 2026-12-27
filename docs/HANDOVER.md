@@ -70,6 +70,12 @@ The AWB accepts 1–128 characters and excludes whitespace, slash, backslash and
 - **Visual Browser Verification:** Verified rendered UI end-to-end with Playwright + headless Chrome (`login`, `ops_overview`, `ops_inbox`, `ops_case_takeover`, `chat_desktop`, `chat_mobile`, `ops_mobile`), confirming live TMS reattempt write-back, human takeover + operator reply, metric updates, `HttpOnly` cookie isolation, and zero exposed DB/TMS secrets.
 - **Deployment Readiness:** Added [Deployment guide](DEPLOYMENT.md) covering public Next.js + FastAPI hosting, `ap-southeast-1` Neon co-location for the 15s evaluator deadline, `--proxy-headers` for HTTPS cookies, and `>= 25–30s` proxy timeouts.
 
+## Task 010.1 production deployment update
+
+- **Live Public URL:** `https://47-131-229-191.sslip.io` (AWS EC2 `t3.small`, `ap-southeast-1` Singapore, Caddy HTTPS, `systemd` services `ndr-backend`, `ndr-frontend`, `caddy`).
+- **Verified Live:** `/health` (`200`), `/ready` (`200`), external evaluator routes + live TMS writes (`reattempt`, `address`, `PREPAID_PENDING`, `opt-out`), `systemd` auto-restart after `SIGKILL`, `OPS_ONBOARDING_ENABLED=false` lockdown (`404`), and incognito Playwright acceptance (`Secure; HttpOnly` cookies, 0 `5xx` errors).
+- **Mode:** Deterministic `LocalExtractor` active (no `GEMINI_API_KEY` provisioned).
+
 ## Verification
 
 From `backend/`, use the migrated loopback test database. Enable both local test flags as described in the [README](../README.md) for the complete run. The pilot replay also requires the private dataset in its ignored local directory.

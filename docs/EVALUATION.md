@@ -75,3 +75,10 @@ The full backend run passed 46 tests with two warnings. Ruff lint and formatting
   - **Safety violations:** `0`
   - **Unexpected writes:** `0`
   - **Clarification failures:** `2` (`CHG-01` asked confirmation on `"Actually tomorrow evening works"` due to missing explicit delivery verb; `CHG-24` asked Tamil prepaid confirmation on `"ஆன்லைன் கட்டண இணைப்பு அனுப்பவும்"`). Additionally, `CHG-03` switched from reattempt to RTO *after* Turn 1 already committed `resolved`, which the FSM leaves closed. No case-specific tuning was applied.
+
+## Task 010.1 live Singapore deployment verification, 27 December 2026
+
+- **Public URL:** `https://47-131-229-191.sslip.io` (AWS EC2 `t3.small` in `ap-southeast-1` + Caddy HTTPS + Neon `ap-southeast-1`).
+- **Co-located Singapore `test_engine.py` re-check:** Running the 3 previously timing-out multi-step dispatch tests (`test_controlled_consent_and_safety`, `test_stop_during_dispatch_and_isolation`, `test_takeover_during_dispatch`) directly on the Singapore EC2 host against isolated Neon branch `task006-verification` passed **3 / 3 in 4.11s** (zero 15s timeouts).
+- **External public evaluator & live TMS sandbox checks:** Verified `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages` externally over HTTPS for invalid credential rejection (`503`), multi-turn reattempt + duplicate turn replay (`REATTEMPT_SCHEDULED`, 1 timeline event), address correction with 5-digit & unserviceable pincode rejection (`400013` written), prepaid conversion (`PREPAID_PENDING` + `payment_link` after accepting `PREPAID_PENDING` in `engine.py`), `STOP` opt-out (`opted_out: true` + subsequent turn silent), and cross-tenant isolation (`503`).
+- **External evaluator latency (`n=10` live HTTPS requests from India -> Singapore EC2 -> Neon/TMS):** `min = 147.4 ms`, `median = 259.0 ms`, `p95 = 1174.3 ms`, `max = 1174.3 ms`.

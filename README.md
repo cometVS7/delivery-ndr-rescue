@@ -74,7 +74,12 @@ npm.cmd run dev
 | OPS_ONBOARD_SECRET | Optional header secret (`X-Onboard-Secret`) for `POST /ops/tenants/onboard`. |
 | GEMINI_API_KEY, GEMINI_MODEL, GEMINI_TIMEOUT_SECONDS | Optional Gemini runtime inference over sanitized `SafeContext` (default model `gemini-2.5-flash`, timeout `3.0s`). Falls back to `LocalExtractor`. |
 
-See [Deployment guide](docs/DEPLOYMENT.md) for public hosting, reverse proxy timeouts, HTTPS cookies, and Neon region guidance.
+## Public Deployment & Demo (Task 010.1)
+
+- **Public Application & Evaluator Base URL:** `https://47-131-229-191.sslip.io`
+- **Health / Readiness:** `GET /health` (`200`), `GET /ready` (`200` against Neon `0003_ops_and_chat`)
+- **Demo Console:** `https://47-131-229-191.sslip.io/login` (restricted synthetic operator account `demo_judge`, seeded with 5 representative demo cases plus a live synthetic sandbox shipment `DLVS10E64315`).
+- **Deployment & Recovery Details:** See [Deployment guide](docs/DEPLOYMENT.md).
 
 ## Engineering checks
 

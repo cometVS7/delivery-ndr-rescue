@@ -249,7 +249,10 @@ async def login(body: LoginInput, request: Request, response: Response):
         value=raw_token,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https",
+        secure=(
+            request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto") == "https"
+        ),
         max_age=SESSION_TTL_HOURS * 3600,
         path="/",
     )

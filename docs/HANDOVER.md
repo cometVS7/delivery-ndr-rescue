@@ -64,6 +64,12 @@ The AWB accepts 1–128 characters and excludes whitespace, slash, backslash and
 - **Customer Web Chat:** Implemented `/chat/{token}` and `/chat/{token}/messages` backed by opaque `chat_links` tokens and `ConversationEngine`, with Next.js BFF proxies at `/api/ops/*` and `/api/chat/*`.
 - **Frontend Console:** Built `/login`, `/ops` (Overview), `/ops/inbox` (NDR Inbox), `/ops/cases/[id]` (Case Detail & Takeover), `/ops/analytics` (Analytics), and `/chat/[token]` (WhatsApp-style Customer Chat).
 
+## Task 009 completion update
+
+- **Runtime LLM:** Added `GeminiIntentExtractor` (`backend/app/intent.py`, `backend/app/settings.py`, `backend/app/main.py`) with configurable `GEMINI_MODEL` (default `gemini-2.5-flash`), bounded `3.0s` timeout, sanitized `SafeContext`-only payloads, unambiguous/safety short-circuits, and automatic `LocalExtractor` fallback. Verified with `tests/test_llm.py` (`MockTransport`); live provider call blocked pending `GEMINI_API_KEY`.
+- **Visual Browser Verification:** Verified rendered UI end-to-end with Playwright + headless Chrome (`login`, `ops_overview`, `ops_inbox`, `ops_case_takeover`, `chat_desktop`, `chat_mobile`, `ops_mobile`), confirming live TMS reattempt write-back, human takeover + operator reply, metric updates, `HttpOnly` cookie isolation, and zero exposed DB/TMS secrets.
+- **Deployment Readiness:** Added [Deployment guide](DEPLOYMENT.md) covering public Next.js + FastAPI hosting, `ap-southeast-1` Neon co-location for the 15s evaluator deadline, `--proxy-headers` for HTTPS cookies, and `>= 25–30s` proxy timeouts.
+
 ## Verification
 
 From `backend/`, use the migrated loopback test database. Enable both local test flags as described in the [README](../README.md) for the complete run. The pilot replay also requires the private dataset in its ignored local directory.

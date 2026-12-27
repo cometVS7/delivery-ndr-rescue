@@ -72,6 +72,9 @@ npm.cmd run dev
 | IDLE_SECONDS | Inactivity before one reminder and again before unclaimed escalation, default 1800 seconds. |
 | OPS_BOOTSTRAP_USER, OPS_BOOTSTRAP_PASSWORD, OPS_BOOTSTRAP_TMS_KEY | Optional startup bootstrap for an admin operator and tenant in the operations console. |
 | OPS_ONBOARD_SECRET | Optional header secret (`X-Onboard-Secret`) for `POST /ops/tenants/onboard`. |
+| GEMINI_API_KEY, GEMINI_MODEL, GEMINI_TIMEOUT_SECONDS | Optional Gemini runtime inference over sanitized `SafeContext` (default model `gemini-2.5-flash`, timeout `3.0s`). Falls back to `LocalExtractor`. |
+
+See [Deployment guide](docs/DEPLOYMENT.md) for public hosting, reverse proxy timeouts, HTTPS cookies, and Neon region guidance.
 
 ## Engineering checks
 

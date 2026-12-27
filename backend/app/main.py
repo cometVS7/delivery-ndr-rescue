@@ -15,6 +15,7 @@ from .chat import router as chat_router
 from .database import Database
 from .engine import ConversationEngine
 from .evaluator import router
+from .intent import GeminiIntentExtractor, LocalExtractor
 from .ops import ensure_bootstrap_operator
 from .ops import router as ops_router
 from .settings import Settings
@@ -54,7 +55,19 @@ def create_app(settings=None):
                 base_url=BASE_URL, timeout=httpx.Timeout(4, connect=2), trust_env=False
             ) as http:
                 app.state.tms = TmsClient(http, RateLimiter(db.sessions))
-                app.state.engine = ConversationEngine(db, app.state.tms)
+                extractor = (
+                    GeminiIntentExtractor(
+                        settings.gemini_api_key,
+                        model=settings.gemini_model,
+                        timeout_seconds=settings.gemini_timeout_seconds,
+                        base_url=str(settings.gemini_base_url),
+                    )
+                    if settings.gemini_api_key
+                    else LocalExtractor()
+                )
+                app.state.engine = ConversationEngine(
+                    db, app.state.tms, extractor=extractor
+                )
                 with suppress(Exception):
                     await ensure_bootstrap_operator(db, settings)
 

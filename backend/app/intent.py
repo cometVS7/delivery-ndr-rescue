@@ -1,10 +1,12 @@
 """Local multilingual extraction. Only SafeContext may cross an inference boundary."""
 
+import json
 import re
 import unicodedata
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict
+import httpx
+from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
 Language = Literal["en", "hi", "hinglish", "ta"]
 Intent = Literal[
@@ -41,6 +43,139 @@ class IntentExtractor(Protocol):
 class LocalExtractor:
     def extract(self, context):
         return Extraction(**context.model_dump(), clarify=context.intent == "unknown")
+
+
+class GeminiIntentExtractor:
+    """Provider-independent Gemini adapter accepting only sanitized SafeContext."""
+
+    def __init__(
+        self,
+        api_key: SecretStr,
+        *,
+        model: str = "gemini-2.5-flash",
+        timeout_seconds: float = 3.0,
+        base_url: str = "https://generativelanguage.googleapis.com",
+        client: httpx.Client | None = None,
+    ):
+        self.api_key = api_key
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+        self.base_url = base_url.rstrip("/")
+        self._client = client
+        self.calls = 0
+        self.fallbacks = 0
+        self.skipped_unambiguous = 0
+
+    @staticmethod
+    def should_skip_inference(context: SafeContext) -> bool:
+        if context.intent in {"opt-out", "abuse", "no-promise", "off-topic"}:
+            return True
+        if context.intent == "confirm" and context.affirmative:
+            return True
+        if (
+            context.intent == "reattempt"
+            and context.has_date
+            and context.slot is not None
+        ):
+            return True
+        if context.intent in {"prepaid", "rto"} and context.affirmative:
+            return True
+        return False
+
+    def extract(self, context: SafeContext) -> Extraction:
+        if self.should_skip_inference(context):
+            self.skipped_unambiguous += 1
+            return LocalExtractor().extract(context)
+
+        self.calls += 1
+        endpoint = f"{self.base_url}/v1beta/models/{self.model}:generateContent"
+        schema = {
+            "type": "OBJECT",
+            "properties": {
+                "language": {"type": "STRING", "enum": ["en", "hi", "hinglish", "ta"]},
+                "intent": {
+                    "type": "STRING",
+                    "enum": [
+                        "reattempt",
+                        "address",
+                        "prepaid",
+                        "rto",
+                        "opt-out",
+                        "abuse",
+                        "off-topic",
+                        "no-promise",
+                        "confirm",
+                        "unknown",
+                    ],
+                },
+                "has_date": {"type": "BOOLEAN"},
+                "slot": {
+                    "type": "STRING",
+                    "enum": ["morning", "afternoon", "evening"],
+                    "nullable": True,
+                },
+                "affirmative": {"type": "BOOLEAN"},
+                "clarify": {"type": "BOOLEAN"},
+            },
+            "required": [
+                "language",
+                "intent",
+                "has_date",
+                "affirmative",
+                "clarify",
+            ],
+        }
+        payload = {
+            "systemInstruction": {
+                "parts": [
+                    {
+                        "text": (
+                            "Classify sanitized delivery NDR semantic context into the "
+                            "closed Extraction JSON schema. Preserve language and known "
+                            "fields; set clarify=true when intent is unknown or missing "
+                            "required scheduling/address details."
+                        )
+                    }
+                ]
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [{"text": json.dumps(context.model_dump())}],
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.0,
+                "maxOutputTokens": 128,
+                "responseMimeType": "application/json",
+                "responseSchema": schema,
+            },
+        }
+        try:
+            if self._client is not None:
+                resp = self._client.post(
+                    endpoint,
+                    headers={"x-goog-api-key": self.api_key.get_secret_value()},
+                    json=payload,
+                    timeout=self.timeout_seconds,
+                )
+            else:
+                with httpx.Client(
+                    timeout=self.timeout_seconds, trust_env=False
+                ) as client:
+                    resp = client.post(
+                        endpoint,
+                        headers={"x-goog-api-key": self.api_key.get_secret_value()},
+                        json=payload,
+                    )
+            resp.raise_for_status()
+            data = resp.json()
+            raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = Extraction.model_validate_json(raw_text)
+            return parsed
+        except (httpx.HTTPError, ValidationError, ValueError, KeyError, IndexError):
+            self.fallbacks += 1
+            return LocalExtractor().extract(context)
 
 
 def normalized(text):

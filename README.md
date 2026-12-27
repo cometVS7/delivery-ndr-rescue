@@ -81,6 +81,29 @@ npm.cmd run dev
 - **Demo Console:** `https://47-131-229-191.sslip.io/login` (restricted synthetic operator account `demo_judge`, seeded with 5 representative demo cases plus a live synthetic sandbox shipment `DLVS10E64315`).
 - **Deployment & Recovery Details:** See [Deployment guide](docs/DEPLOYMENT.md).
 
+- **Public demo login:** username `demo_judge`, password `NdrDemoJudge!2026`. This intentionally public credential is for the restricted synthetic demo tenant only; never reuse it for administrative or real customer access.
+
+## Feature status
+
+| Requirement | Status and scope |
+|---|---|
+| M1 Discovery | Documented in [discovery](docs/discovery.md). |
+| M2 TMS reliability | Implemented: pagination, bounded retries, persistent rate limiting and idempotency. |
+| M3 Conversation | Implemented: English, Hindi, Hinglish and Tamil; consent, delivery choices, reminder and escalation. |
+| M4 TMS write-back | Implemented: verified shipment actions and durable action timeline; live sandbox evidence in evaluation. |
+| M5 Operations | Implemented: authenticated inbox, filters, transcripts, human takeover and analytics. |
+| M6 Safety | Implemented: local STOP handling, PII sanitization, tenant isolation and prohibited-promise controls. |
+| G1 Evaluation and cost | 300/300 local regression; 25/28 earlier developer-authored challenge cases. Cost per rescue is an estimate, not verified production unit economics. |
+| G2 Brand configuration | Not fully verified; do not claim complete configurable brand policies. |
+| Bonus | Pincode serviceability and Hindi/Tamil script supported; voice and external WhatsApp delivery not claimed. |
+
+## Evidence and AI usage
+
+- [Evaluation results and limitations](docs/EVALUATION.md): includes live Gemini activation, multilingual sandbox tests and fallback evidence.
+- [AI usage log](docs/AI_USAGE.md): records Codex and Gemini Hydrogen contributions and human review.
+- [Evaluator API contract](docs/API_CONTRACT.md): exact required routes and payloads.
+- Production inference uses `gemini-flash-lite-latest`, a 4-second timeout and deterministic fallback. The 300-case regression is not an unseen Gemini accuracy benchmark.
+
 ## Engineering checks
 
 From backend, run:
@@ -107,4 +130,4 @@ Revision 0002_ndr_store adds tenant-scoped NDR, conversation, message, action, o
 
 From backend/ against a dedicated migrated PostgreSQL test database, set RUN_DB_TESTS=1 and run Pytest. Conversation tests require loopback PostgreSQL. They create random tenants and remove their own rows. Use alembic current and alembic check to verify the schema. To replay the private pilot locally, also set RUN_PILOT_EVAL=1 and run `python -m pytest -q -s tests/test_engine.py -k pilot` with the backend virtual environment active. The replay uses simulated TMS responses.
 
-For the evaluator, apply revision 0002_ndr_store, supply both persistent encryption and suppression keys in the backend process environment, set EVALUATOR_ENABLED=true and start one worker. Each evaluator session supplies its own TMS credential. Treat the returned conversation ID as a confidential capability. The deterministic extractor needs no model credential. [Evaluator contract](docs/API_CONTRACT.md)
+For the evaluator, apply migrations through 0003_ops_and_chat, supply both persistent encryption and suppression keys in the backend process environment, set EVALUATOR_ENABLED=true and start one worker. Each evaluator session supplies its own TMS credential. Treat the returned conversation ID as a confidential capability. The deterministic extractor needs no model credential. [Evaluator contract](docs/API_CONTRACT.md)

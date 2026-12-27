@@ -83,15 +83,16 @@ def test_gemini_extractor_skips_unambiguous_and_safety_critical():
             slot="afternoon",
             affirmative=True,
         ),
-        SafeContext(
-            language="en",
-            intent="address",
-            sanitized_cue="[ADDRESS_DETAILS]",
-        ),
     ]:
         out = extractor.extract(ctx)
         assert out.intent == ctx.intent
 
+    addr_out = extractor.extract_semantic(
+        SafeContext(language="en", intent="address"),
+        active_flow="address",
+        sanitized_cue="[ADDRESS_DETAILS]",
+    )
+    assert addr_out.intent == "address"
     assert called == 0
     assert extractor.calls == 0
     assert extractor.skipped_unambiguous == 6
@@ -178,7 +179,25 @@ def test_policy_never_sends_raw_pii_to_extractor():
 
     class SpyExtractor:
         def extract(self, context: SafeContext):
-            seen.append(context)
+            seen.append(context.model_dump())
+            return Extraction(**context.model_dump(), clarify=False)
+
+        def extract_semantic(
+            self,
+            context: SafeContext,
+            *,
+            active_flow: str | None = None,
+            expected_field: str | None = None,
+            sanitized_cue: str = "",
+        ):
+            seen.append(
+                {
+                    **context.model_dump(),
+                    "active_flow": active_flow,
+                    "expected_field": expected_field,
+                    "sanitized_cue": sanitized_cue,
+                }
+            )
             return Extraction(**context.model_dump(), clarify=False)
 
     slots = {
@@ -190,8 +209,8 @@ def test_policy_never_sends_raw_pii_to_extractor():
     raw = "Flat 42B, Near Temple Road, Pune 411001 call me 9876543210 user@upi"
     decide(slots, raw, SpyExtractor(), datetime(2026, 12, 21, 5, tzinfo=UTC))
     assert len(seen) == 1
-    assert isinstance(seen[0], SafeContext)
-    dumped = seen[0].model_dump_json()
+    dumped = json.dumps(seen[0])
+    assert seen[0]["sanitized_cue"] == "[ADDRESS_DETAILS]"
     assert "9876543210" not in dumped
     assert "Flat 42B" not in dumped
     assert "411001" not in dumped

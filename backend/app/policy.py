@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from .intent import (
     Extraction,
     LocalExtractor,
-    SafeContext,
     ambiguous_request,
     authorization,
     concepts,
@@ -151,16 +150,20 @@ def decide(slots, raw, extractor, now):
         slots["lang"] = local.language
         return "off-topic", None
     cue = redact_for_model(raw, slots.get("flow"))
-    model_ctx = SafeContext(
-        **local.model_dump(exclude={"active_flow", "expected_field", "sanitized_cue"}),
-        active_flow=slots.get("flow"),
-        expected_field=slots.get("expected"),
-        sanitized_cue=cue,
-    )
     try:
-        inferred = Extraction.model_validate(extractor.extract(model_ctx))
+        raw_out = (
+            extractor.extract_semantic(
+                local,
+                active_flow=slots.get("flow"),
+                expected_field=slots.get("expected"),
+                sanitized_cue=cue,
+            )
+            if hasattr(extractor, "extract_semantic")
+            else extractor.extract(local)
+        )
+        inferred = Extraction.model_validate(raw_out)
     except (ValidationError, TimeoutError, ConnectionError, ValueError):
-        inferred = LocalExtractor().extract(model_ctx)
+        inferred = LocalExtractor().extract(local)
     slots["lang"] = (
         inferred.language
         if local.intent == "unknown"

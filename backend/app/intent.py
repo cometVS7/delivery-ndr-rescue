@@ -8,7 +8,7 @@ import unicodedata
 from typing import Literal, Protocol
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
 Language = Literal["en", "hi", "hinglish", "ta"]
 Intent = Literal[
@@ -32,9 +32,6 @@ class SafeContext(BaseModel):
     has_date: bool = False
     slot: Literal["morning", "afternoon", "evening"] | None = None
     affirmative: bool = False
-    active_flow: str | None = None
-    expected_field: str | None = None
-    sanitized_cue: str = Field(default="", max_length=220)
 
 
 class Extraction(BaseModel):
@@ -106,10 +103,10 @@ class GeminiIntentExtractor:
         self._cooldown_until = 0.0
 
     @staticmethod
-    def should_skip_inference(context: SafeContext) -> bool:
+    def should_skip_inference(context: SafeContext, *, sanitized_cue: str = "") -> bool:
         if context.intent in {"opt-out", "abuse", "no-promise"}:
             return True
-        if context.sanitized_cue == "[ADDRESS_DETAILS]":
+        if sanitized_cue == "[ADDRESS_DETAILS]":
             return True
         if context.intent == "confirm" and context.affirmative:
             return True
@@ -125,7 +122,17 @@ class GeminiIntentExtractor:
         return False
 
     def extract(self, context: SafeContext) -> Extraction:
-        if self.should_skip_inference(context):
+        return self.extract_semantic(context)
+
+    def extract_semantic(
+        self,
+        context: SafeContext,
+        *,
+        active_flow: str | None = None,
+        expected_field: str | None = None,
+        sanitized_cue: str = "",
+    ) -> Extraction:
+        if self.should_skip_inference(context, sanitized_cue=sanitized_cue):
             self.skipped_unambiguous += 1
             return LocalExtractor().extract(context)
         if time.monotonic() < self._cooldown_until:
@@ -171,6 +178,13 @@ class GeminiIntentExtractor:
                 "clarify",
             ],
         }
+        payload_ctx = context.model_dump()
+        if active_flow is not None:
+            payload_ctx["active_flow"] = active_flow
+        if expected_field is not None:
+            payload_ctx["expected_field"] = expected_field
+        if sanitized_cue:
+            payload_ctx["sanitized_cue"] = sanitized_cue[:220]
         payload = {
             "systemInstruction": {
                 "parts": [
@@ -191,9 +205,7 @@ class GeminiIntentExtractor:
             "contents": [
                 {
                     "role": "user",
-                    "parts": [
-                        {"text": json.dumps(context.model_dump(), ensure_ascii=False)}
-                    ],
+                    "parts": [{"text": json.dumps(payload_ctx, ensure_ascii=False)}],
                 }
             ],
             "generationConfig": {

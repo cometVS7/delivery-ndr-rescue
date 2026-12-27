@@ -50,7 +50,7 @@ Deploy two public services backed by the existing Neon PostgreSQL database (`org
 - `CORS_ORIGINS`: Explicit JSON array of public frontend origin(s) if direct browser access is ever enabled, e.g. `["https://ops.example.com"]`. Empty `[]` is safest when using Next.js BFF proxies exclusively.
 - `OPS_BOOTSTRAP_USER`, `OPS_BOOTSTRAP_PASSWORD`, `OPS_BOOTSTRAP_TMS_KEY`: Initial restricted demo/operator account + tenant key.
 - `OPS_ONBOARDING_ENABLED=false`, `SESSION_COOKIE_SECURE=true`: Keep onboarding disabled in production unless needed, and enforce `Secure` cookies over HTTPS without trusting client-supplied `X-Forwarded-Proto` headers.
-- `GEMINI_API_KEY` (optional), `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_TIMEOUT_SECONDS=3.0`: Enables Gemini runtime intent disambiguation on sanitized `SafeContext`; falls back cleanly to `LocalExtractor` if unset, timed out, or malformed.
+- `GEMINI_API_KEY` (optional), `GEMINI_MODEL=gemini-flash-lite-latest`, `GEMINI_TIMEOUT_SECONDS=4.0`: Enables Gemini runtime intent disambiguation on sanitized context (`SafeContext` + redacted `sanitized_cue`); falls back cleanly to `LocalExtractor` if unset, timed out, or malformed.
 
 ### Frontend (server-side only)
 - `API_BASE_URL`: Public/private origin of the FastAPI backend (e.g. `https://api.example.com` or internal service URL). Never expose `NEXT_PUBLIC_*` secrets.

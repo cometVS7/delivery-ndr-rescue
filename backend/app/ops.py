@@ -250,8 +250,8 @@ async def login(body: LoginInput, request: Request, response: Response):
         httponly=True,
         samesite="lax",
         secure=(
-            request.url.scheme == "https"
-            or request.headers.get("x-forwarded-proto") == "https"
+            request.app.state.settings.session_cookie_secure
+            or request.url.scheme == "https"
         ),
         max_age=SESSION_TTL_HOURS * 3600,
         path="/",
@@ -288,6 +288,8 @@ async def me(op: OperatorContext = Depends(get_operator)):
 
 @router.post("/tenants/onboard")
 async def onboard_tenant(body: OnboardTenantInput, request: Request):
+    if not request.app.state.settings.ops_onboarding_enabled:
+        raise HTTPException(404)
     secret = os.environ.get("OPS_ONBOARD_SECRET")
     provided = request.headers.get("X-Onboard-Secret", "")
     authorized = bool(secret and hmac.compare_digest(provided, secret))

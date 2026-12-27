@@ -50,6 +50,7 @@ def create_app(settings=None):
     async def lifespan(app):
         db = Database(settings)
         app.state.db = db
+        app.state.settings = settings
         try:
             async with httpx.AsyncClient(
                 base_url=BASE_URL, timeout=httpx.Timeout(4, connect=2), trust_env=False

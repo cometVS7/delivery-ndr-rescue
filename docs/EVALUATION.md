@@ -1,4 +1,4 @@
-﻿# Evaluation plan
+# Evaluation plan
 
 Run all 300 dialogues locally through the two mandatory evaluator routes. Match a compatible synthetic shipment by reason and language, assign isolated state per scenario and freeze the IST clock. Conversation IDs do not identify sandbox shipments. Feed customer turns in order. For empty turns advance a fake clock through reminder and handoff. Keep gold hidden from orchestration. Mock HTTPX at the transport boundary and record action type, count, order and sanitized field comparisons.
 

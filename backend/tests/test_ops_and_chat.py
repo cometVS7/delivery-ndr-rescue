@@ -2,6 +2,7 @@ import asyncio
 import os
 import sys
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import httpx
@@ -14,13 +15,13 @@ from app.main import create_app
 from app.schema import tenants
 from app.settings import Settings
 from app.tms import BASE_URL, TmsClient
-from app.tms_limits import RateLimiter
 
 
 def _test_settings():
     return Settings(
         evaluator_enabled=True,
         workers_enabled=False,
+        ops_onboarding_enabled=True,
         ops_bootstrap_user=None,
         ops_bootstrap_password=None,
         ops_bootstrap_tms_key=None,
@@ -107,7 +108,7 @@ def test_ops_auth_isolation_takeover_chat_and_metrics(monkeypatch):
             mock_http = httpx.AsyncClient(
                 base_url=BASE_URL, transport=httpx.MockTransport(tms_handler)
             )
-            app.state.tms = TmsClient(mock_http, RateLimiter(app.state.db.sessions))
+            app.state.tms = TmsClient(mock_http, AsyncMock())
             app.state.engine.tms = app.state.tms
             app.state.engine.executor.tms = app.state.tms
 
@@ -173,7 +174,7 @@ def test_ops_auth_isolation_takeover_chat_and_metrics(monkeypatch):
             assert s_b1.status_code == 200
             cid_b1 = s_b1.json()["conversation_id"]
 
-            # 4. Login as Operator A
+            # 4. Login as Operator A (forged X-Forwarded-Proto must not mark HTTP cookie Secure)
             assert (
                 client.post(
                     "/ops/auth/login",
@@ -183,9 +184,11 @@ def test_ops_auth_isolation_takeover_chat_and_metrics(monkeypatch):
             )
             login_a = client.post(
                 "/ops/auth/login",
+                headers={"X-Forwarded-Proto": "https"},
                 json={"username": user_a, "password": "password-alpha-123"},
             )
             assert login_a.status_code == 200
+            assert "Secure" not in login_a.headers.get("set-cookie", "")
             assert client.get("/ops/auth/me").status_code == 200
 
             # 5. Tenant isolation: Operator A cannot see or claim Tenant B's case

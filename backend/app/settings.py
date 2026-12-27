@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     ops_bootstrap_user: str | None = None
     ops_bootstrap_password: SecretStr | None = None
     ops_bootstrap_tms_key: SecretStr | None = None
+    ops_onboarding_enabled: bool = False
+    session_cookie_secure: bool = False
     gemini_api_key: SecretStr | None = None
     gemini_model: str = Field(default="gemini-2.5-flash", min_length=1, max_length=128)
     gemini_timeout_seconds: float = Field(default=3.0, gt=0.0, le=10.0)

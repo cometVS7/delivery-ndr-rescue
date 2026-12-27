@@ -909,7 +909,7 @@ async def seed_synthetic_demo(
             "language": "en",
             "state": "waiting",
             "flow": "reattempt",
-            "turns": [("assistant", reply("reattempt", "en"))],
+            "turns": [("assistant", reply("unavailable", "en"))],
         },
         {
             "ndr_id": "DEMO-NDR-102",
@@ -941,7 +941,7 @@ async def seed_synthetic_demo(
             "state": "resolved",
             "flow": "reattempt",
             "turns": [
-                ("assistant", reply("reattempt", "ta")),
+                ("assistant", reply("future", "ta")),
                 ("customer", "நாளை மதியம் டெலிவரி செய்யவும்"),
                 ("assistant", reply("booked", "ta")),
             ],

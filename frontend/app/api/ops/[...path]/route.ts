@@ -26,7 +26,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       headers,
       body,
       cache: "no-store",
-      signal: AbortSignal.timeout(18000),
+      signal: AbortSignal.timeout(45000),
     });
     const text = await upstream.text();
     const res = new NextResponse(text, {

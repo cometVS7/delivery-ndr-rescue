@@ -42,9 +42,10 @@ def matches_result(kind, data, awb, payload):
     if kind == "rto":
         return data.get("status") == "RTO_CONFIRMED"
     if kind == "prepaid":
-        return str(data.get("payment_mode")).lower() == "prepaid" and bool(
-            data.get("payment_link")
-        )
+        return str(data.get("payment_mode")).lower() in {
+            "prepaid",
+            "prepaid_pending",
+        } and bool(data.get("payment_link"))
     if kind == "address":
         address = data.get("address")
         return isinstance(address, dict) and all(

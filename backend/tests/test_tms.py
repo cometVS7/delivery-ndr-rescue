@@ -45,7 +45,7 @@ def test_page_traversal_and_filter():
     async def scenario(client):
         pages = [page async for page in client.ndr_pages(KEY, awb="sample")]
         assert len(pages) == 2
-        client.limiter.acquire.assert_awaited_with("test-only", True)
+        client.limiter.acquire.assert_awaited_with("test-only", False)
 
     exercise(handler, scenario)
 

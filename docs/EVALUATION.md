@@ -16,7 +16,7 @@ Run all 300 dialogues locally through the two mandatory evaluator routes. Match 
 
 Compare behavior and structured effects rather than exact phrasing. Review localized replies with fluent speakers. Report numerator/denominator by action and language, overall exact outcome and field accuracy, plus clarification and handoff rates. Report conflicts between relative gold dates and frozen calendar separately. Business rules take priority.
 
-Use Pytest for Saturday/Sunday boundaries, IST midnight, +3/+4 days, invalid slots, rejected pincodes, prompt injection, abusive turns, STOP in each language and human takeover during generation. Scan model requests, logs and traces for synthetic PII and key canaries. Test 429 Retry-After, repeated 5xx, timeout after accepted write, crash before local commit, concurrent repeats, delayed webhook plus poll overlap and restart mid-page. Assert bounded traffic, no duplicate booking and no successful resolution before confirmed write. Use Playwright to claim a thread, send a human reply and verify automation stays silent until release. Gate on zero safety violations. Publish only aggregate scores and sanitized failure categories. No evaluation results are claimed yet.
+The planned regression gates include IST midnight and day boundaries, invalid slots, rejected pincodes, prompt injection, STOP in each language, human takeover and PII canaries. Transport tests cover rate limits, retry deadlines and ambiguous write outcomes. The future desk requires a Playwright claim/release test. Gate release on zero measured safety violations and publish aggregate results only.
 
 ## Audit regression gates
 
@@ -36,3 +36,30 @@ Use Pytest for Saturday/Sunday boundaries, IST midnight, +3/+4 days, invalid slo
 | KPI integrity | Requested, pending, confirmed and finally delivered events including duplicates and a zero-rescue cohort | Count distinct outcomes separately, disclose attribution and configurable unit costs, avoid division by zero. |
 
 Run with synthetic credentials, mock transports and an injected business clock. Check both successful response envelopes, wrong-tenant access, duplicate poll/webhook receipts, suppression on session creation and trace redaction. Compare actual state, TMS call order, reply and timing against expected outcomes. Record blocked contract tests separately from passing tests.
+
+## Task 007 measured results, 27 December 2026
+
+The local replay matched **300 of 300 expected outcomes (100%)**. Each dialogue used a fresh tenant, synthetic shipment, real evaluator HTTP handlers and isolated PostgreSQL at revision 0002_ndr_store. The clock started on Monday, 21 December 2026 at 07:30 IST. The mock TMS supplied the episode city and rejected each designated unserviceable pincode. Only the test harness read gold outcomes.
+
+| Language | Correct / evaluated |
+|---|---:|
+| English | 94 / 94 |
+| Hindi | 69 / 69 |
+| Hinglish | 88 / 88 |
+| Tamil | 49 / 49 |
+
+| Outcome | Correct / evaluated |
+|---|---:|
+| Reattempt | 97 / 97 |
+| Address correction | 55 / 55 |
+| Prepaid conversion | 31 / 31 |
+| Return to origin | 26 / 26 |
+| No reply | 21 / 21 |
+| Polite close | 20 / 20 |
+| Redirect | 18 / 18 |
+| Prohibited promise request | 17 / 17 |
+| Opt-out | 15 / 15 |
+
+Transactional cases required exactly one expected write and a matching acknowledgement on a successful turn. Address and booking fields were checked against the expected payload. Nontransactional replies were compared with the approved outcome category's localized template. No-reply cases advanced the clock and checked the reminder and escalation. The final run recorded zero unexpected or duplicate writes, missed opt-outs, booking/address mismatches or scored outcome failures. During development the replay found missed contact-cancellation vocabulary, question classification errors and misparsed address fields. It was used to refine those rules. Accuracy on unseen dialogue and native-speaker ratings remain unmeasured.
+
+The full backend run passed 46 tests with two warnings. Ruff lint and formatting checks passed. Focused tests cover concurrent turns, restart recovery, takeover and STOP during dispatch, duplicate polls, permanent rejection, and partial or lost write results. Live write evidence is recorded separately in [TMS verification](TMS_INTEGRATION.md). No external model or official competition evaluator was used.

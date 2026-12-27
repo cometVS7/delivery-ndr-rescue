@@ -5,6 +5,7 @@ import hashlib
 import random
 import re
 import time
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from typing import Literal
@@ -22,6 +23,7 @@ from pydantic import (
 )
 
 BASE_URL = "https://d2fx6o52qv8n2b.cloudfront.net"
+dispatch_guard = ContextVar("tms_dispatch_guard", default=None)
 
 
 class TmsError(Exception):
@@ -30,6 +32,10 @@ class TmsError(Exception):
 
 class UncertainWrite(TmsError):
     """Reconcile the recorded action before considering a replay."""
+
+
+class Rejected(TmsError):
+    """The TMS definitively refused the request, or local policy cancelled it."""
 
 
 class Payload(BaseModel):
@@ -142,6 +148,9 @@ class TmsClient:
             async with asyncio.timeout(15):
                 for attempt in range(3):
                     await self.limiter.acquire(token, background)
+                    guard = dispatch_guard.get()
+                    if write and guard is not None and not await guard():
+                        raise Rejected("Dispatch cancelled")
                     request = self.http.build_request(
                         "POST" if write else "GET",
                         path,
@@ -174,8 +183,8 @@ class TmsClient:
                             except ValueError:
                                 error = UncertainWrite if write else TmsError
                                 raise error("Invalid TMS response") from None
-                        if response.status_code < 500:
-                            raise TmsError(f"TMS returned HTTP {response.status_code}")
+                        if response.status_code < 500 and response.status_code != 408:
+                            raise Rejected(f"TMS returned HTTP {response.status_code}")
                         if write:
                             raise UncertainWrite("TMS write outcome unknown")
                     if attempt < 2:
@@ -186,18 +195,23 @@ class TmsClient:
         raise TmsError("TMS retry limit reached")
 
     @validate_call(config=ConfigDict(hide_input_in_errors=True, str_min_length=1))
-    async def shipment(self, key: SecretStr, awb: str):
-        return validated(Shipment, await self._request(shipment_path(awb), key))
+    async def shipment(self, key: SecretStr, awb: str, *, background=False):
+        return validated(
+            Shipment,
+            await self._request(shipment_path(awb), key, background=background),
+        )
 
-    async def ndr_pages(self, key, *, status="open", awb=None):
+    async def ndr_pages(self, key, *, status="open", awb=None, start_page=1):
         if status not in {"open", "closed"}:
             raise ValueError("Invalid NDR status")
-        page = 1
+        page = start_page
         while True:
             params = {"status": status, "page": page, "per_page": 50}
             if awb is not None:
                 params["awb"] = awb
-            data = await self._request("/v1/ndr", key, params=params, background=True)
+            data = await self._request(
+                "/v1/ndr", key, params=params, background=awb is None
+            )
             validated(Page, data)
             following = data["next_page"]
             if following is not None and (

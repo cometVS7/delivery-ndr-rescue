@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import AnyHttpUrl, SecretStr, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     )
     database_url: SecretStr
     database_url_unpooled: SecretStr | None = None
+    evaluator_enabled: bool = False
+    workers_enabled: bool = False
+    poll_interval_seconds: int = Field(default=300, ge=30)
+    idle_seconds: int = Field(default=1800, gt=0)
     cors_origins: list[AnyHttpUrl] = []
 
     @field_validator("database_url", "database_url_unpooled")

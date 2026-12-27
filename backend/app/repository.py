@@ -182,10 +182,32 @@ class Store:
             else conversations.c.owner == operator
         )
         async with self.sessions.begin() as s:
+            prior = (
+                await s.execute(
+                    select(conversations.c.state, conversations.c.slots)
+                    .where(
+                        self.scope(conversations),
+                        conversations.c.conversation_id == cid,
+                        conversations.c.version == version,
+                    )
+                    .with_for_update()
+                )
+            ).first()
+            if not prior:
+                return False
+            slots = self.open(prior.slots) if prior.slots else {}
+            if claim:
+                slots["before_takeover"] = prior.state
+                state = "claimed"
+            else:
+                state = slots.pop("before_takeover", "waiting")
+                if state in {"open", "escalated"} and not slots.get("pending_review"):
+                    state = "waiting"
             result = await s.execute(
                 stmt.values(
                     owner=operator if claim else None,
-                    state="claimed" if claim else "waiting",
+                    state=state,
+                    slots=self.seal(slots) if slots else None,
                     version=version + 1,
                 )
             )

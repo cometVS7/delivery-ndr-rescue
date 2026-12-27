@@ -1,6 +1,6 @@
 # Delivery NDR Rescue
 
-Development foundation for a delivery exception management pilot. The landing page checks API liveness server-side. The backend exposes liveness and database readiness. See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md) for the planned workflows. The backend has an HTTPX TMS client tested with a mock transport. Customer conversations, scheduled ingestion and the authenticated desk are future work.
+Delivery NDR Rescue helps customers resolve failed delivery attempts. FastAPI runs a four-language conversation engine, persists consent and outcomes in PostgreSQL, and calls the TMS before acknowledging a shipment change. The Next.js landing page checks API liveness. The authenticated operations desk and a customer messaging transport remain future work. See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 
 ## Repository structure
 
@@ -66,6 +66,10 @@ npm.cmd run dev
 | DATABASE_URL_UNPOOLED | Direct connection for Alembic when DATABASE_URL uses the Neon pooler. |
 | CORS_ORIGINS | Optional JSON array of explicit HTTP(S) origins. Empty by default locally. Compose allows http://localhost:3000. |
 | API_BASE_URL | Server-side frontend setting. Defaults to http://127.0.0.1:8000 locally and uses http://backend:8000 in Compose. |
+| EVALUATOR_ENABLED | Default false. Enable on the backend to mount the two evaluator POST routes. |
+| WORKERS_ENABLED | Default false. Enables tenant polling, reminders and action recovery in the single ASGI process. |
+| POLL_INTERVAL_SECONDS | Time between worker cycles, default 300 seconds, minimum 30. |
+| IDLE_SECONDS | Inactivity before one reminder and again before unclaimed escalation, default 1800 seconds. |
 
 ## Engineering checks
 
@@ -91,4 +95,6 @@ The backend test substitutes a database probe to exercise both readiness branche
 
 Revision 0002_ndr_store adds tenant-scoped NDR, conversation, message, action, ownership audit and suppression records. Set NDR_ENCRYPTION_KEY and NDR_SUPPRESSION_KEY in the backend process environment through your local secret manager. Use two independent URL-safe base64 keys, each encoding 32 random bytes. Preserve the keys across restarts. Replacing either key requires migrating ciphertext or suppression identifiers.
 
-From backend/ against a dedicated migrated PostgreSQL test database, set RUN_DB_TESTS=1 and run the usual Pytest command. Tests create random tenant IDs, encrypt synthetic values with ephemeral keys, and remove only their own rows. Use alembic current and alembic check to verify the schema against the model. The repository has no live conversation routes yet.
+From backend/ against a dedicated migrated PostgreSQL test database, set RUN_DB_TESTS=1 and run Pytest. Conversation tests require loopback PostgreSQL. They create random tenants and remove their own rows. Use alembic current and alembic check to verify the schema. To replay the private pilot locally, also set RUN_PILOT_EVAL=1 and run `python -m pytest -q -s tests/test_engine.py -k pilot` with the backend virtual environment active. The replay uses simulated TMS responses.
+
+For the evaluator, apply revision 0002_ndr_store, supply both persistent encryption and suppression keys in the backend process environment, set EVALUATOR_ENABLED=true and start one worker. Each evaluator session supplies its own TMS credential. Treat the returned conversation ID as a confidential capability. The deterministic extractor needs no model credential. [Evaluator contract](docs/API_CONTRACT.md)

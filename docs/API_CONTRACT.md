@@ -7,7 +7,7 @@
 | POST /api/eval/conversations | `{"awb":"...","tms_api_key":"..."}` | `{"conversation_id":"...","messages":[{"text":"..."}]}` |
 | POST /api/eval/conversations/{id}/messages | `{"text":"..."}` | `{"messages":[{"text":"..."}]}` |
 
-Bind opaque conversation ID to tenant and shipment server-side. Fetch shipment context with the supplied credential. Return ordered assistant turns. Persist and confirm required writes before reporting resolution. Proposed silence representation is an empty messages array. Proposed local errors are 422 for invalid input, 404 for unknown conversation and 503 for an unavailable dependency. Verify evaluator expectations for timeouts and errors. The turn input has no request ID. Protect actions independently of repeated turn text.
+Set EVALUATOR_ENABLED=true to mount these routes. Start fetches the shipment and open NDR using the supplied key, registers its encrypted credential and returns a tenant-bound opaque conversation ID. Treat this ID as a bearer capability. Reopening the same episode reuses the ID and avoids duplicate outreach. Each message request reads persisted state and waits for any required write and its evidence. A silent turn returns HTTP 200 with `{"messages":[]}`. Invalid input returns 422, an unknown conversation returns 404, and an uncertain or rejected downstream write returns 503 with a generic error object. The official evaluator's treatment of silence, retries and error envelopes is unverified. The turn input has no request ID.
 
 ## Proposed internal FastAPI interface
 
@@ -35,7 +35,7 @@ The single worker applies the shared per-key limit and retry policy in [architec
 
 ## Provenance and evaluator completion
 
-The project owner relayed the two evaluator routes and exact successful JSON envelopes above from the official competition statement. Only those successful shapes are contractual. Proposed behavior for a suppressed or human-owned turn is HTTP 200 with an empty messages array. Proposed behavior for a pending, uncertain or unavailable TMS action is HTTP 503, with no success envelope or resolution message. The request handler persists and atomically claims the action, dispatches with its durable key and awaits verified write-back within the request deadline. A retry consults the existing record. Reconciliation can finish pending work after the request ends. Permanent business-rule failures prompt clarification where possible. Request validation and unknown conversation errors use the proposed 422 and 404 above.
+The owner supplied the successful JSON envelopes from the competition statement. The backend applies the local silence and error policy above. It imposes a 15-second request deadline, claims the proposed action and dispatches using its durable key. On a retry, an unresolved action returns 503. When reconciliation subsequently confirms the action, the next eligible turn can retrieve its acknowledgement once. Locally invalid business inputs prompt clarification. A definitive downstream rejection escalates for review.
 
 The public [TMS sandbox reference](https://d2fx6o52qv8n2b.cloudfront.net/) was read at the root only. It documents the following request details.
 
@@ -52,6 +52,6 @@ The public [TMS sandbox reference](https://d2fx6o52qv8n2b.cloudfront.net/) was r
 | Webhook registration | url, receives ndr.created |
 | Sandbox NDR creation | reason_code, language, customer_name |
 
-The reference confirms bearer authentication, the rate limit, Retry-After, transient failures, scheduling window and Idempotency-Key support. Field-level responses, error schemas, success evidence, key retention, signing and ordering still need verification. Do not derive them from fixture shapes.
+The reference describes bearer authentication, the rate limit, Retry-After, transient failures, scheduling window and Idempotency-Key support. Live response and timeline observations are in [TMS verification](TMS_INTEGRATION.md). Error schemas, deduplication retention, signing and ordering remain unverified.
 
 Desk APIs require authenticated sessions and tenant-scoped authorization, including metrics, claim, release and reply. Proposed denials are 401 for missing authentication, 403 for insufficient role and 404 for out-of-tenant IDs. Check current ownership on every desk reply. Evaluator credentials are encrypted and never enter the browser, telemetry or provider context.

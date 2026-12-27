@@ -76,6 +76,11 @@ The AWB accepts 1–128 characters and excludes whitespace, slash, backslash and
 - **Verified Live:** `/health` (`200`), `/ready` (`200`), external evaluator routes + live TMS writes (`reattempt`, `address`, `PREPAID_PENDING`, `opt-out`), `systemd` auto-restart after `SIGKILL`, `OPS_ONBOARDING_ENABLED=false` lockdown (`404`), and incognito Playwright acceptance (`Secure; HttpOnly` cookies, 0 `5xx` errors).
 - **Mode:** Deterministic `LocalExtractor` active (no `GEMINI_API_KEY` provisioned).
 
+## Task 011.1 Gemini activation update
+
+- **Active Production LLM:** `gemini-flash-lite-latest` (`GEMINI_TIMEOUT_SECONDS=4.0`) enabled in `/etc/delivery-ndr-rescue/backend.env` on EC2 `47.131.229.191`, with `redact_for_model` PII stripping, unambiguous/safety short-circuits, 30s HTTP `429` cooldown, and `LocalExtractor` fallback.
+- **Verified Live:** English, Hinglish, Hindi, and Tamil natural-phrasing evaluator flows with live TMS writes, safety/STOP enforcement, `5 gemini_inference_ok` + `1 gemini_fallback` events in `journalctl`, and `p95 = 1223.7 ms` latency.
+
 ## Verification
 
 From `backend/`, use the migrated loopback test database. Enable both local test flags as described in the [README](../README.md) for the complete run. The pilot replay also requires the private dataset in its ignored local directory.

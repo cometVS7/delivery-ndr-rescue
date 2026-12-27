@@ -29,8 +29,10 @@ class Settings(BaseSettings):
     ops_onboarding_enabled: bool = False
     session_cookie_secure: bool = False
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = Field(default="gemini-2.5-flash", min_length=1, max_length=128)
-    gemini_timeout_seconds: float = Field(default=3.0, gt=0.0, le=10.0)
+    gemini_model: str = Field(
+        default="gemini-flash-lite-latest", min_length=1, max_length=128
+    )
+    gemini_timeout_seconds: float = Field(default=4.0, gt=0.0, le=10.0)
     gemini_base_url: AnyHttpUrl = Field(
         default="https://generativelanguage.googleapis.com"  # type: ignore[arg-type]
     )

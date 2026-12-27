@@ -1,9 +1,10 @@
 import json
+from datetime import UTC, datetime
 
 import httpx
 from pydantic import SecretStr
 
-from app.intent import Extraction, GeminiIntentExtractor, SafeContext
+from app.intent import Extraction, GeminiIntentExtractor, SafeContext, redact_for_model
 from app.policy import decide
 from app.settings import Settings
 
@@ -75,14 +76,25 @@ def test_gemini_extractor_skips_unambiguous_and_safety_critical():
         SafeContext(language="hi", intent="abuse"),
         SafeContext(language="ta", intent="no-promise"),
         SafeContext(language="en", intent="confirm", affirmative=True),
-        SafeContext(language="en", intent="reattempt", has_date=True, slot="afternoon"),
+        SafeContext(
+            language="en",
+            intent="reattempt",
+            has_date=True,
+            slot="afternoon",
+            affirmative=True,
+        ),
+        SafeContext(
+            language="en",
+            intent="address",
+            sanitized_cue="[ADDRESS_DETAILS]",
+        ),
     ]:
         out = extractor.extract(ctx)
         assert out.intent == ctx.intent
 
     assert called == 0
     assert extractor.calls == 0
-    assert extractor.skipped_unambiguous == 5
+    assert extractor.skipped_unambiguous == 6
 
 
 def test_gemini_extractor_fallbacks_on_invalid_json_schema_timeout_and_quota():
@@ -146,7 +158,7 @@ def test_gemini_extractor_fallbacks_on_invalid_json_schema_timeout_and_quota():
     r3 = e3.extract(ctx)
     assert r3.intent == "unknown" and e3.fallbacks == 1
 
-    # 4. Quota exhaustion (429)
+    # 4. Quota exhaustion (429) triggers cooldown & immediate fallback
     e4 = GeminiIntentExtractor(
         SecretStr("k"),
         client=httpx.Client(
@@ -157,6 +169,8 @@ def test_gemini_extractor_fallbacks_on_invalid_json_schema_timeout_and_quota():
     )
     r4 = e4.extract(ctx)
     assert r4.intent == "unknown" and e4.fallbacks == 1
+    r4_cooldown = e4.extract(ctx)
+    assert r4_cooldown.intent == "unknown" and e4.fallbacks == 2 and e4.calls == 1
 
 
 def test_policy_never_sends_raw_pii_to_extractor():
@@ -167,20 +181,54 @@ def test_policy_never_sends_raw_pii_to_extractor():
             seen.append(context)
             return Extraction(**context.model_dump(), clarify=False)
 
-    from datetime import UTC, datetime
-
     slots = {
         "lang": "en",
         "flow": "address",
         "prompted": "address",
         "address": {"city": "Pune"},
     }
-    raw = "Flat 42B, Near Temple Road, Pune 411001 call me 9876543210"
+    raw = "Flat 42B, Near Temple Road, Pune 411001 call me 9876543210 user@upi"
     decide(slots, raw, SpyExtractor(), datetime(2026, 12, 21, 5, tzinfo=UTC))
     assert len(seen) == 1
     assert isinstance(seen[0], SafeContext)
-    assert "9876543210" not in seen[0].model_dump_json()
-    assert "Flat 42B" not in seen[0].model_dump_json()
+    dumped = seen[0].model_dump_json()
+    assert "9876543210" not in dumped
+    assert "Flat 42B" not in dumped
+    assert "411001" not in dumped
+    assert "user@upi" not in dumped
+    assert (
+        redact_for_model("Call 9876543210 tomorrow evening")
+        == "Call [PHONE] tomorrow evening"
+    )
+
+
+def test_policy_uses_gemini_for_natural_reattempt_disambiguation():
+    class DisambiguatingExtractor:
+        def extract(self, context: SafeContext):
+            return Extraction(
+                language=context.language,
+                intent="reattempt",
+                has_date=True,
+                slot="evening",
+                affirmative=True,
+                clarify=False,
+            )
+
+    slots = {
+        "lang": "en",
+        "flow": "reattempt",
+        "prompted": "reattempt",
+        "address": {"city": "Mumbai"},
+    }
+    outcome, payload = decide(
+        slots,
+        "Actually tomorrow evening works",
+        DisambiguatingExtractor(),
+        datetime(2026, 12, 21, 5, tzinfo=UTC),
+    )
+    assert outcome == "execute"
+    assert payload["date"] == "2026-12-22"
+    assert payload["slot"] == "evening"
 
 
 def test_settings_gemini_model_configurable():

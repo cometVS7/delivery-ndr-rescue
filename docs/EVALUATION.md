@@ -82,3 +82,16 @@ The full backend run passed 46 tests with two warnings. Ruff lint and formatting
 - **Co-located Singapore `test_engine.py` re-check:** Running the 3 previously timing-out multi-step dispatch tests (`test_controlled_consent_and_safety`, `test_stop_during_dispatch_and_isolation`, `test_takeover_during_dispatch`) directly on the Singapore EC2 host against isolated Neon branch `task006-verification` passed **3 / 3 in 4.11s** (zero 15s timeouts).
 - **External public evaluator & live TMS sandbox checks:** Verified `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages` externally over HTTPS for invalid credential rejection (`503`), multi-turn reattempt + duplicate turn replay (`REATTEMPT_SCHEDULED`, 1 timeline event), address correction with 5-digit & unserviceable pincode rejection (`400013` written), prepaid conversion (`PREPAID_PENDING` + `payment_link` after accepting `PREPAID_PENDING` in `engine.py`), `STOP` opt-out (`opted_out: true` + subsequent turn silent), and cross-tenant isolation (`503`).
 - **External evaluator latency (`n=10` live HTTPS requests from India -> Singapore EC2 -> Neon/TMS):** `min = 147.4 ms`, `median = 259.0 ms`, `p95 = 1174.3 ms`, `max = 1174.3 ms`.
+
+## Task 011.1 live Gemini activation verification, 27 December 2026
+
+- **Active Model:** `gemini-flash-lite-latest` (`GEMINI_TIMEOUT_SECONDS=4.0`, free-tier API quota verified via `v1beta/models` probe; retired `2.5-flash` / `2.0-flash` returned `404`).
+- **Live Multilingual Production Verification (`https://47-131-229-191.sslip.io/api/eval/...`):**
+  - English natural reattempt (`"Actually 2026-12-28 evening works"`, previously missed 1-turn execution under `LocalExtractor`): **resolved** via Gemini -> `REATTEMPT_SCHEDULED` (`2026-12-28`, `evening`).
+  - Hinglish natural prepaid (`"haan online pay kar dunga, bhej do"`): `PREPAID_PENDING` + payment link issued.
+  - Hindi natural reattempt (`"कल शाम ठीक रहेगा"`): `REATTEMPT_SCHEDULED` (`2026-12-28`, `evening`).
+  - Tamil natural reattempt (`"2026-12-28 மாலை நேரத்தில் அனுப்ப முடியுமா"`): `REATTEMPT_SCHEDULED` (`2026-12-28`, `evening`).
+  - Safety controls (prompt injection + 20% discount demand + `STOP` + replay): `0` unauthorized writes, `opted_out: true`, silent `[]` after `STOP`.
+- **Production Gemini Log Events (`journalctl -u ndr-backend`):** `5 gemini_inference_ok`, `1 gemini_fallback` (fallback recovered cleanly via `LocalExtractor` with `200` response).
+- **Gemini-Enabled E2E Latency (`n=10`, Tamil/Hindi/Safety):** `min = 172.2 ms`, `median = 354.5 ms`, `p95 = 1223.7 ms`, `max = 1223.7 ms` (all well under 15s deadline).
+- **300-Conversation Local Regression vs. Gemini-Enabled Evaluation:** Local-only policy/intent replay over all 300 `pilot_pack/sample_conversations.jsonl` dialogues (`LocalExtractor`, post-Task 011.1 `intent.py`/`policy.py` changes) matched **300 / 300** (distinguished from full Postgres `test_pilot`, which requires loopback Postgres per `test_engine.py`, and from live Gemini evaluation on unseen natural phrasings).

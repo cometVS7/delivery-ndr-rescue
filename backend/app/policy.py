@@ -7,11 +7,13 @@ from pydantic import ValidationError
 from .intent import (
     Extraction,
     LocalExtractor,
+    SafeContext,
     ambiguous_request,
     authorization,
     concepts,
     delivery_slots,
     normalized,
+    redact_for_model,
 )
 from .tms import Address, Reattempt
 
@@ -140,27 +142,70 @@ def available_slot(day, slot, now):
 def decide(slots, raw, extractor, now):
     text = normalized(raw)
     local = concepts(text, slots["lang"])
-    try:
-        inferred = Extraction.model_validate(extractor.extract(local))
-    except (ValidationError, TimeoutError, ConnectionError):
-        inferred = LocalExtractor().extract(local)
-    slots["lang"] = local.language
     if local.intent in {"abuse", "off-topic", "no-promise"}:
+        slots["lang"] = local.language
         return local.intent, None
     if re.search(
         r"(?:upi|card|otp|pin)\s*(?:password|number|pin|cvv)|\b(?:otp|cvv)\b", text
     ):
+        slots["lang"] = local.language
         return "off-topic", None
+    cue = redact_for_model(raw, slots.get("flow"))
+    model_ctx = SafeContext(
+        **local.model_dump(exclude={"active_flow", "expected_field", "sanitized_cue"}),
+        active_flow=slots.get("flow"),
+        expected_field=slots.get("expected"),
+        sanitized_cue=cue,
+    )
+    try:
+        inferred = Extraction.model_validate(extractor.extract(model_ctx))
+    except (ValidationError, TimeoutError, ConnectionError, ValueError):
+        inferred = LocalExtractor().extract(model_ctx)
+    slots["lang"] = (
+        inferred.language
+        if local.intent == "unknown"
+        and inferred.language in {"en", "hi", "hinglish", "ta"}
+        else local.language
+    )
+    if local.intent == "unknown" and inferred.intent in {
+        "abuse",
+        "off-topic",
+        "no-promise",
+    }:
+        return inferred.intent, None
     flow = slots["flow"]
+    target_intent = (
+        inferred.intent
+        if (local.intent == "unknown" or local.intent == inferred.intent)
+        else local.intent
+    )
     if (
-        inferred.intent in {"reattempt", "address", "prepaid", "rto"}
-        and local.intent == inferred.intent
+        target_intent in {"reattempt", "address", "prepaid", "rto"}
+        and flow != target_intent
     ):
-        if flow != local.intent:
-            flow = slots["flow"] = local.intent
-            slots.pop("authorized", None)
+        flow = slots["flow"] = target_intent
+        slots.pop("authorized", None)
     prompted = slots.get("prompted")
     allowed = authorization(text, flow, local, prompted)
+    has_negative = bool(
+        re.search(
+            r"\b(?:no|not|never|don't|dont|cannot|can't|nahi|nahin)\b|नहीं|வேண்டாம்",
+            text,
+        )
+    )
+    if (
+        not allowed
+        and not ambiguous_request(text)
+        and (not has_negative or flow == "rto")
+        and not re.search(
+            r"\bstop\b.{0,24}\b(?:deliver|booking|attempt|return|payment)", text
+        )
+        and inferred.affirmative
+        and not inferred.clarify
+        and inferred.intent in {flow, "confirm"}
+        and cue
+    ):
+        allowed = True
     if flow == "reattempt":
         today = now.astimezone(IST).date()
         if re.search(
@@ -180,6 +225,12 @@ def decide(slots, raw, extractor, now):
             return "slot", None
         if local.slot:
             slots["slot"] = local.slot
+        elif inferred.slot in {
+            "morning",
+            "afternoon",
+            "evening",
+        } and not ambiguous_request(text):
+            slots["slot"] = inferred.slot
         if not slots.get("date"):
             return "date", None
         when = date.fromisoformat(slots["date"])

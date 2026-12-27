@@ -1,12 +1,14 @@
 """Local multilingual extraction. Only SafeContext may cross an inference boundary."""
 
 import json
+import logging
 import re
+import time
 import unicodedata
 from typing import Literal, Protocol
 
 import httpx
-from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 Language = Literal["en", "hi", "hinglish", "ta"]
 Intent = Literal[
@@ -30,10 +32,38 @@ class SafeContext(BaseModel):
     has_date: bool = False
     slot: Literal["morning", "afternoon", "evening"] | None = None
     affirmative: bool = False
+    active_flow: str | None = None
+    expected_field: str | None = None
+    sanitized_cue: str = Field(default="", max_length=220)
 
 
-class Extraction(SafeContext):
+class Extraction(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    language: Language
+    intent: Intent
+    has_date: bool = False
+    slot: Literal["morning", "afternoon", "evening"] | None = None
+    affirmative: bool = False
     clarify: bool
+
+
+def redact_for_model(raw: str, active_flow: str | None = None) -> str:
+    """Redact phones, emails/UPIs, pincodes, numbers, and street spans before LLM inference."""
+    cleaned = " ".join(unicodedata.normalize("NFC", raw).split())
+    if not cleaned:
+        return ""
+    cleaned = re.sub(r"\S+@\S+", "[ID]", cleaned)
+    cleaned = re.sub(r"(?:\+?\d[\d\s()-]{6,}\d)", "[PHONE]", cleaned)
+    cleaned = re.sub(r"\b\d{5,}\b", "[PIN]", cleaned)
+    cleaned = re.sub(r"\d+", "[NUM]", cleaned)
+    if active_flow == "address" or re.search(
+        r"\b(?:flat|house|plot|door|street|road|lane|gali|sector|block|landmark|near|opposite|address)\b|पता|मकान|முகவரி|வீடு",
+        cleaned,
+        re.I,
+    ):
+        if "[NUM]" in cleaned or "[PIN]" in cleaned:
+            return "[ADDRESS_DETAILS]"
+    return cleaned[:220]
 
 
 class IntentExtractor(Protocol):
@@ -42,7 +72,14 @@ class IntentExtractor(Protocol):
 
 class LocalExtractor:
     def extract(self, context):
-        return Extraction(**context.model_dump(), clarify=context.intent == "unknown")
+        return Extraction(
+            language=context.language,
+            intent=context.intent,
+            has_date=context.has_date,
+            slot=context.slot,
+            affirmative=context.affirmative,
+            clarify=context.intent == "unknown",
+        )
 
 
 class GeminiIntentExtractor:
@@ -52,8 +89,8 @@ class GeminiIntentExtractor:
         self,
         api_key: SecretStr,
         *,
-        model: str = "gemini-2.5-flash",
-        timeout_seconds: float = 3.0,
+        model: str = "gemini-flash-lite-latest",
+        timeout_seconds: float = 4.0,
         base_url: str = "https://generativelanguage.googleapis.com",
         client: httpx.Client | None = None,
     ):
@@ -63,12 +100,16 @@ class GeminiIntentExtractor:
         self.base_url = base_url.rstrip("/")
         self._client = client
         self.calls = 0
+        self.successes = 0
         self.fallbacks = 0
         self.skipped_unambiguous = 0
+        self._cooldown_until = 0.0
 
     @staticmethod
     def should_skip_inference(context: SafeContext) -> bool:
-        if context.intent in {"opt-out", "abuse", "no-promise", "off-topic"}:
+        if context.intent in {"opt-out", "abuse", "no-promise"}:
+            return True
+        if context.sanitized_cue == "[ADDRESS_DETAILS]":
             return True
         if context.intent == "confirm" and context.affirmative:
             return True
@@ -76,6 +117,7 @@ class GeminiIntentExtractor:
             context.intent == "reattempt"
             and context.has_date
             and context.slot is not None
+            and context.affirmative
         ):
             return True
         if context.intent in {"prepaid", "rto"} and context.affirmative:
@@ -85,6 +127,10 @@ class GeminiIntentExtractor:
     def extract(self, context: SafeContext) -> Extraction:
         if self.should_skip_inference(context):
             self.skipped_unambiguous += 1
+            return LocalExtractor().extract(context)
+        if time.monotonic() < self._cooldown_until:
+            self.fallbacks += 1
+            logging.warning("gemini", extra={"safe_event": "gemini_cooldown_fallback"})
             return LocalExtractor().extract(context)
 
         self.calls += 1
@@ -130,10 +176,14 @@ class GeminiIntentExtractor:
                 "parts": [
                     {
                         "text": (
-                            "Classify sanitized delivery NDR semantic context into the "
-                            "closed Extraction JSON schema. Preserve language and known "
-                            "fields; set clarify=true when intent is unknown or missing "
-                            "required scheduling/address details."
+                            "You classify redacted delivery-NDR customer intent in English, "
+                            "Hindi, Roman Hinglish, or Tamil. Input contains only sanitized_cue "
+                            "and local signal flags (never PII). Return closed Extraction JSON: "
+                            "identify intent (reattempt, address, prepaid, rto, off-topic, abuse, "
+                            "no-promise, confirm, unknown), delivery slot (morning/afternoon/evening) "
+                            "if stated, has_date=true if a day/date is mentioned, affirmative=true ONLY "
+                            "if the customer clearly approves/requests executing the action without "
+                            "hedging or refusal, and clarify=true if ambiguous."
                         )
                     }
                 ]
@@ -141,7 +191,9 @@ class GeminiIntentExtractor:
             "contents": [
                 {
                     "role": "user",
-                    "parts": [{"text": json.dumps(context.model_dump())}],
+                    "parts": [
+                        {"text": json.dumps(context.model_dump(), ensure_ascii=False)}
+                    ],
                 }
             ],
             "generationConfig": {
@@ -168,13 +220,18 @@ class GeminiIntentExtractor:
                         headers={"x-goog-api-key": self.api_key.get_secret_value()},
                         json=payload,
                     )
+            if resp.status_code == 429:
+                self._cooldown_until = time.monotonic() + 30.0
             resp.raise_for_status()
             data = resp.json()
             raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
             parsed = Extraction.model_validate_json(raw_text)
+            self.successes += 1
+            logging.info("gemini", extra={"safe_event": "gemini_inference_ok"})
             return parsed
         except (httpx.HTTPError, ValidationError, ValueError, KeyError, IndexError):
             self.fallbacks += 1
+            logging.warning("gemini", extra={"safe_event": "gemini_fallback"})
             return LocalExtractor().extract(context)
 
 

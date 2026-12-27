@@ -57,6 +57,13 @@ The AWB accepts 1–128 characters and excludes whitespace, slash, backslash and
 - Run one ASGI worker and one replica. PostgreSQL stores encrypted transcripts, partial fields, ownership, suppression and action outcomes. The optional worker deduplicates polled episodes, records outreach, sends at most one reminder to the transcript, escalates silence and reconciles uncertain actions. Customer-channel delivery needs a separate integration.
 - Proposed desk endpoints in the design documents are unavailable. For a local frontend start, run `npm.cmd ci` and `npm.cmd run dev` from `frontend/`. Check backend liveness and readiness independently.
 
+## Task 008 completion update
+
+- **Database revision:** Applied `0003_ops_and_chat` on Neon (`org-odd-haze-16894015`, project `proud-tooth-58146652`, branch `production`) and verified with `alembic current` and `alembic check`.
+- **Operations API & Auth:** Implemented `/ops/auth/login`, `/ops/auth/logout`, `/ops/auth/me`, `/ops/tenants/onboard`, `/ops/conversations`, `/ops/conversations/{id}`, `/ops/conversations/{id}/claim`, `/ops/conversations/{id}/release`, `/ops/conversations/{id}/messages`, `/ops/conversations/{id}/chat-link`, `/ops/metrics`, and `/ops/demo/seed` using `HttpOnly` server-side sessions and strict tenant isolation.
+- **Customer Web Chat:** Implemented `/chat/{token}` and `/chat/{token}/messages` backed by opaque `chat_links` tokens and `ConversationEngine`, with Next.js BFF proxies at `/api/ops/*` and `/api/chat/*`.
+- **Frontend Console:** Built `/login`, `/ops` (Overview), `/ops/inbox` (NDR Inbox), `/ops/cases/[id]` (Case Detail & Takeover), `/ops/analytics` (Analytics), and `/chat/[token]` (WhatsApp-style Customer Chat).
+
 ## Verification
 
 From `backend/`, use the migrated loopback test database. Enable both local test flags as described in the [README](../README.md) for the complete run. The pilot replay also requires the private dataset in its ignored local directory.

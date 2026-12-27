@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     poll_interval_seconds: int = Field(default=300, ge=30)
     idle_seconds: int = Field(default=1800, gt=0)
     cors_origins: list[AnyHttpUrl] = []
+    ops_bootstrap_user: str | None = None
+    ops_bootstrap_password: SecretStr | None = None
+    ops_bootstrap_tms_key: SecretStr | None = None
 
     @field_validator("database_url", "database_url_unpooled")
     @classmethod

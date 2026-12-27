@@ -228,13 +228,22 @@ class ConversationEngine:
         except ValueError:
             raise TmsError("Invalid episode identity") from None
         cid = await store.create_conversation(ep.ndr_id)
+        lang = customer.get("preferred_language")
+        if lang not in {"en", "hi", "hinglish", "ta"}:
+            lang = "en"
+        await store.set_episode_metadata(
+            ep.ndr_id,
+            reason_code=event.get("reason_code"),
+            brand=event.get("brand"),
+            city=(event.get("address") or {}).get("city"),
+            attempt_no=event.get("attempt_no"),
+            cod_amount=event.get("cod_amount"),
+            language=lang,
+        )
         async with self.locks[cid.int % 127]:
             row = await store.conversation(cid)
             if row.slots or row.owner or await self.muted(store, ep.phone_ref):
                 return cid, []
-            lang = customer.get("preferred_language")
-            if lang not in {"en", "hi", "hinglish", "ta"}:
-                lang = "en"
             flow, prompt = REASONS.get(
                 event.get("reason_code"), ("unknown", "off-topic")
             )

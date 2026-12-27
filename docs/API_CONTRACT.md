@@ -9,9 +9,35 @@
 
 Set EVALUATOR_ENABLED=true to mount these routes. Start fetches the shipment and open NDR using the supplied key, registers its encrypted credential and returns a tenant-bound opaque conversation ID. Treat this ID as a bearer capability. Reopening the same episode reuses the ID and avoids duplicate outreach. Each message request reads persisted state and waits for any required write and its evidence. A silent turn returns HTTP 200 with `{"messages":[]}`. Invalid input returns 422, an unknown conversation returns 404, and an uncertain or rejected downstream write returns 503 with a generic error object. The official evaluator's treatment of silence, retries and error envelopes is unverified. The turn input has no request ID.
 
-## Proposed internal FastAPI interface
+## Implemented operations interface (`/ops/*`)
 
-Authenticated desk operations include GET /ops/conversations with status, owner and cursor filters, GET /ops/conversations/{id} for history and action status, POST /ops/conversations/{id}/claim and /release for ownership transitions, and POST /ops/conversations/{id}/messages with text for the current owner. Use a state version for conflicting ownership updates (409). GET /ops/metrics returns aggregate cohort results. POST /hooks/tms accepts verified event notifications and acknowledges after durable ingestion. Internal routes are project proposals.
+Authenticated desk operations use an `HttpOnly` server-side session cookie (`ndr_ops_session`) backed by `ops_sessions` and `ops_operators`, with strict tenant isolation on every query (`404` for out-of-tenant IDs, `401` when unauthenticated).
+
+| Method and route | Purpose |
+|---|---|
+| POST `/ops/auth/login` | Authenticate operator and set `HttpOnly` session cookie |
+| POST `/ops/auth/logout` | Revoke session and clear cookie |
+| GET `/ops/auth/me` | Return current authenticated operator context |
+| POST `/ops/tenants/onboard` | Controlled tenant & operator onboarding (`admin` or `X-Onboard-Secret`) |
+| GET `/ops/conversations` | Paginated NDR inbox (`status`, `reason`, `language`, `awb`, `owner`, `offset`, `limit`; masked customer data) |
+| GET `/ops/conversations/{id}` | Case detail, transcript, masked collected details, TMS action timeline, ownership audit |
+| POST `/ops/conversations/{id}/claim` | Optimistic versioned human takeover (`409` on conflict) |
+| POST `/ops/conversations/{id}/release` | Release case back to automation (`409` on conflict) |
+| POST `/ops/conversations/{id}/messages` | Send authorized human operator reply (`409` if unowned or suppressed) |
+| POST `/ops/conversations/{id}/chat-link` | Generate/retrieve opaque customer web chat URL (`/chat/<token>`) |
+| GET `/ops/metrics` | Tenant-scoped operational KPIs, distributions, and estimated vs. realized RTO avoidance |
+| POST `/ops/demo/seed` | Seed clearly labelled synthetic demo episodes for the current tenant |
+
+## Customer web chat interface (`/chat/*`)
+
+Authorized via an opaque, unguessable URL token (`chat_links.token_hash`), never by raw `conversation_id`. Backed by the same `ConversationEngine` as the evaluator API.
+
+| Method and route | Purpose |
+|---|---|
+| GET `/chat/{token}` | Fetch non-PII shipment summary, conversation state, action status, and full transcript |
+| POST `/chat/{token}/messages` | Submit customer turn through `engine.turn()` and return updated state/messages |
+
+Next.js proxies `/api/ops/*` and `/api/chat/*` server-side via `API_BASE_URL` so TMS credentials and backend URLs never enter browser bundles.
 
 ## TMS integration inventory
 

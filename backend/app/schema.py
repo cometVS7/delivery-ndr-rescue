@@ -46,8 +46,16 @@ episodes = sa.Table(
     sa.Column("ndr_id", sa.Text, primary_key=True),
     sa.Column("awb", sa.Text, nullable=False),
     sa.Column("phone_ref", sa.String(64), nullable=False),
+    sa.Column("reason_code", sa.Text),
+    sa.Column("brand", sa.Text),
+    sa.Column("city", sa.Text),
+    sa.Column("attempt_no", sa.Integer),
+    sa.Column("cod_amount", sa.Integer),
+    sa.Column("language", sa.Text),
     instant(),
+    instant("updated_at"),
 )
+sa.Index("ix_ndr_episodes_tenant_awb", episodes.c.tenant_id, episodes.c.awb)
 conversations = sa.Table(
     "conversations",
     metadata,
@@ -121,5 +129,54 @@ audit = sa.Table(
     tenant_reference("conversations", "conversation_id"),
     sa.Column("operator_id", sa.Text, nullable=False),
     sa.Column("operation", sa.Text, nullable=False),
+    instant(),
+)
+ops_operators = sa.Table(
+    "ops_operators",
+    metadata,
+    pk("operator_id"),
+    sa.Column(
+        "tenant_id",
+        sa.Uuid,
+        sa.ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    sa.Column("username", sa.Text, nullable=False),
+    sa.Column("display_name", sa.Text, nullable=False),
+    sa.Column("role", sa.Text, nullable=False, server_default="operator"),
+    sa.Column("password_hash", sa.Text, nullable=False),
+    sa.Column("active", sa.Boolean, nullable=False, server_default=sa.true()),
+    instant(),
+    sa.UniqueConstraint("tenant_id", "username"),
+)
+ops_sessions = sa.Table(
+    "ops_sessions",
+    metadata,
+    pk("session_id"),
+    sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
+    sa.Column(
+        "operator_id",
+        sa.Uuid,
+        sa.ForeignKey("ops_operators.operator_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    sa.Column(
+        "tenant_id",
+        sa.Uuid,
+        sa.ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    instant(),
+)
+chat_links = sa.Table(
+    "chat_links",
+    metadata,
+    tenant_pk(),
+    sa.Column("conversation_id", sa.Uuid, primary_key=True),
+    tenant_reference("conversations", "conversation_id"),
+    sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
+    sa.Column("token_encrypted", sa.LargeBinary, nullable=False),
     instant(),
 )

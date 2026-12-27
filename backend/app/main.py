@@ -11,9 +11,12 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
+from .chat import router as chat_router
 from .database import Database
 from .engine import ConversationEngine
 from .evaluator import router
+from .ops import ensure_bootstrap_operator
+from .ops import router as ops_router
 from .settings import Settings
 from .tms import BASE_URL, TmsClient
 from .tms_limits import RateLimiter
@@ -52,6 +55,8 @@ def create_app(settings=None):
             ) as http:
                 app.state.tms = TmsClient(http, RateLimiter(db.sessions))
                 app.state.engine = ConversationEngine(db, app.state.tms)
+                with suppress(Exception):
+                    await ensure_bootstrap_operator(db, settings)
 
                 async def worker():
                     while True:
@@ -79,10 +84,13 @@ def create_app(settings=None):
     app = FastAPI(title="Delivery NDR Rescue", lifespan=lifespan)
     if settings.evaluator_enabled:
         app.include_router(router)
+    app.include_router(ops_router)
+    app.include_router(chat_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[str(o).rstrip("/") for o in settings.cors_origins],
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST"],
+        allow_credentials=True,
     )
 
     @app.exception_handler(RequestValidationError)

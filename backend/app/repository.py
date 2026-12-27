@@ -97,6 +97,37 @@ class Store:
                 raise ValueError("Conflicting NDR identity")
             return row
 
+    async def set_episode_metadata(
+        self,
+        ndr_id,
+        *,
+        reason_code=None,
+        brand=None,
+        city=None,
+        attempt_no=None,
+        cod_amount=None,
+        language=None,
+    ):
+        values = {"updated_at": func.now()}
+        if reason_code is not None:
+            values["reason_code"] = str(reason_code)
+        if brand is not None:
+            values["brand"] = str(brand)
+        if city is not None:
+            values["city"] = str(city)
+        if attempt_no is not None:
+            values["attempt_no"] = int(attempt_no)
+        if cod_amount is not None:
+            values["cod_amount"] = int(cod_amount)
+        if language is not None:
+            values["language"] = str(language)
+        async with self.sessions.begin() as s:
+            await s.execute(
+                update(episodes)
+                .where(self.scope(episodes), episodes.c.ndr_id == ndr_id)
+                .values(**values)
+            )
+
     async def episode(self, ndr_id):
         async with self.sessions() as s:
             return (

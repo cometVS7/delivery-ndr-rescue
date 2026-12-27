@@ -1,6 +1,6 @@
 # Delivery NDR Rescue
 
-Delivery NDR Rescue helps customers resolve failed delivery attempts. FastAPI runs a four-language conversation engine, persists consent and outcomes in PostgreSQL, and calls the TMS before acknowledging a shipment change. The Next.js landing page checks API liveness. The authenticated operations desk and a customer messaging transport remain future work. See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
+Delivery NDR Rescue helps customers resolve failed delivery attempts. FastAPI runs a four-language conversation engine, persists consent and outcomes in PostgreSQL, and calls the TMS before acknowledging a shipment change. The Next.js application provides the authenticated operations console (`/ops`, `/ops/inbox`, `/ops/cases/[id]`, `/ops/analytics`, `/login`) and the WhatsApp-style customer web chat (`/chat/[token]`), proxied server-side to FastAPI. See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 
 ## Repository structure
 
@@ -70,6 +70,8 @@ npm.cmd run dev
 | WORKERS_ENABLED | Default false. Enables tenant polling, reminders and action recovery in the single ASGI process. |
 | POLL_INTERVAL_SECONDS | Time between worker cycles, default 300 seconds, minimum 30. |
 | IDLE_SECONDS | Inactivity before one reminder and again before unclaimed escalation, default 1800 seconds. |
+| OPS_BOOTSTRAP_USER, OPS_BOOTSTRAP_PASSWORD, OPS_BOOTSTRAP_TMS_KEY | Optional startup bootstrap for an admin operator and tenant in the operations console. |
+| OPS_ONBOARD_SECRET | Optional header secret (`X-Onboard-Secret`) for `POST /ops/tenants/onboard`. |
 
 ## Engineering checks
 
